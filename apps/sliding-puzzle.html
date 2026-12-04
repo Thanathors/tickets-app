@@ -44,7 +44,7 @@
   .tile {
     position: absolute; border-radius: 4px; cursor: pointer; user-select: none; touch-action: manipulation;
     display: flex; align-items: center; justify-content: center;
-    font-family: "Pixelify Sans", "Courier New", monospace; font-weight: 700;
+    font-family: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 700;
     color: var(--text); background-color: var(--surface); border: 1px solid var(--line); background-repeat: no-repeat;
     transition: transform .15s ease;
   }
@@ -55,7 +55,7 @@
   #preview { max-width: 120px; max-height: 120px; border-radius: 6px; display: none; border: 1px solid var(--line); }
   .hint { font-size: 12.5px; color: var(--muted); text-align: center; }
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@700&family=Figtree:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <script>
   // The tickets app passes its theme (?theme=dark|light) so the puzzle matches it.
   const t = new URLSearchParams(location.search).get('theme');
