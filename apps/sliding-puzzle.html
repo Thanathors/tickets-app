@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sliding Puzzle</title>
+<style>
+  /* Same slate-and-gold palette as the tickets app. */
+  :root {
+    --bg: #eef1f4; --surface: #ffffff; --cell: #dfe5ec; --line: #c6cfda; --text: #1c2430; --muted: #5b6778;
+    --accent: #b7791f; --accent-soft: #f6e7c8; --accent-ink: #1c1406; --teal: #2c7a7b;
+    --board: min(calc(100vw - 32px), 480px); --gap: 4px; color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #12161c; --surface: #1a2029; --cell: #252d39; --line: #323c4b; --text: #e6eaf0; --muted: #97a3b4;
+    --accent: #e0a84a; --accent-soft: #3a2f1b; --teal: #5fb7b5; color-scheme: dark; } }
+  :root[data-theme="dark"] {
+    --bg: #12161c; --surface: #1a2029; --cell: #252d39; --line: #323c4b; --text: #e6eaf0; --muted: #97a3b4;
+    --accent: #e0a84a; --accent-soft: #3a2f1b; --teal: #5fb7b5; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14.5px/1.5 "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 16px;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+  .controls label { display: flex; align-items: center; gap: 6px; }
+  input[type=number] { width: 60px; padding: 5px 7px; background: var(--surface); color: var(--text);
+    border: 1px solid var(--line); border-radius: 4px; font: inherit; }
+  button, .file-btn {
+    background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); border-radius: 4px;
+    padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700;
+  }
+  button:hover, .file-btn:hover { filter: brightness(1.08); }
+  button.secondary { background: var(--surface); color: var(--text); border-color: var(--line); }
+  .file-btn input { display: none; }
+  .stats { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 13px; color: var(--muted); }
+  .stats b { color: var(--text); }
+  #board {
+    position: relative; width: var(--board); height: var(--board);
+    background: var(--cell); border: 1px solid var(--line); border-radius: 6px; padding: var(--gap);
+  }
+  #board.drag { outline: 2px dashed var(--accent); }
+  .tile {
+    position: absolute; border-radius: 4px; cursor: pointer; user-select: none; touch-action: manipulation;
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Pixelify Sans", "Courier New", monospace; font-weight: 700;
+    color: var(--text); background-color: var(--surface); border: 1px solid var(--line); background-repeat: no-repeat;
+    transition: transform .15s ease;
+  }
+  .tile.correct { border-color: var(--accent); }
+  .tile.has-image { color: #fff; text-shadow: 0 1px 3px #000c; border: 0; }
+  .hide-numbers .tile.has-image span { display: none; }
+  #win { font-size: 18px; font-weight: 700; color: var(--teal); min-height: 1.4em; }
+  #preview { max-width: 120px; max-height: 120px; border-radius: 6px; display: none; border: 1px solid var(--line); }
+  .hint { font-size: 12.5px; color: var(--muted); text-align: center; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@700&family=Figtree:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<script>
+  // The tickets app passes its theme (?theme=dark|light) so the puzzle matches it.
+  const t = new URLSearchParams(location.search).get('theme');
+  if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+</script>
+</head>
+<body>
+  <div class="controls">
+    <label>Grid size <input type="number" id="size" min="2" max="10" value="4"></label>
+    <button id="newGame">New game</button>
+    <label class="file-btn">Choose image<input type="file" id="imageInput" accept="image/*"></label>
+    <button class="secondary" id="clearImage">No image</button>
+    <label><input type="checkbox" id="showNumbers" checked> Show numbers</label>
+  </div>
+
+  <div class="stats">
+    <span>Moves: <b id="moves">0</b></span>
+  </div>
+
+  <div id="board"></div>
+  <div id="win"></div>
+  <img id="preview" alt="Solved image">
+  <div class="hint">Click a tile next to the gap, or use the arrow keys. You can also drop an image onto the board.</div>
+
+<script>
+  const boardEl = document.getElementById('board');
+  const sizeInput = document.getElementById('size');
+  const movesEl = document.getElementById('moves');
+  const winEl = document.getElementById('win');
+  const previewEl = document.getElementById('preview');
+
+  let n = 4;              // grid size (n x n)
+  let tiles = [];         // tiles[position] = tile number (0 = empty)
+  let tileEls = [];       // DOM element per tile number
+  let moves = 0, solved = false;
+  let imageUrl = null;
+
+  function newGame() {
+    n = Math.max(2, Math.min(10, parseInt(sizeInput.value) || 4));
+    sizeInput.value = n;
+    tiles = [...Array(n * n - 1).keys()].map(i => i + 1).concat(0);
+    shuffle();
+    moves = 0; solved = false; winEl.textContent = '';
+    movesEl.textContent = 0;
+    buildTiles();
+    render();
+  }
+
+  // Shuffle with random legal moves, so the puzzle is always solvable.
+  function shuffle() {
+    let empty = tiles.indexOf(0), prev = -1;
+    const steps = n * n * 40;
+    for (let i = 0; i < steps; i++) {
+      const options = neighbors(empty).filter(p => p !== prev);
+      const pick = options[Math.floor(Math.random() * options.length)];
+      [tiles[empty], tiles[pick]] = [tiles[pick], tiles[empty]];
+      prev = empty; empty = pick;
+    }
+    if (isSolved()) shuffle();
+  }
+
+  function neighbors(pos) {
+    const r = Math.floor(pos / n), c = pos % n, out = [];
+    if (r > 0) out.push(pos - n);
+    if (r < n - 1) out.push(pos + n);
+    if (c > 0) out.push(pos - 1);
+    if (c < n - 1) out.push(pos + 1);
+    return out;
+  }
+
+  function buildTiles() {
+    boardEl.innerHTML = '';
+    tileEls = [];
+    const gap = 4;
+    const inner = boardEl.clientWidth - gap * 2;
+    const cell = inner / n;
+    const fontSize = Math.max(12, cell * 0.35);
+    for (let num = 1; num < n * n; num++) {
+      const el = document.createElement('div');
+      el.className = 'tile';
+      el.style.width = el.style.height = (cell - gap) + 'px';
+      el.style.fontSize = fontSize + 'px';
+      el.innerHTML = '<span>' + num + '</span>';
+      if (imageUrl) {
+        const home = num - 1;
+        el.classList.add('has-image');
+        el.style.backgroundImage = `url(${imageUrl})`;
+        el.style.backgroundSize = `${inner}px ${inner}px`;
+        el.style.backgroundPosition = `${-(home % n) * cell}px ${-Math.floor(home / n) * cell}px`;
+      }
+      el.addEventListener('click', () => tryMove(tiles.indexOf(num)));
+      boardEl.appendChild(el);
+      tileEls[num] = el;
+    }
+    boardEl._cell = cell;
+  }
+
+  function render() {
+    const cell = boardEl._cell, gap = 4;
+    tiles.forEach((num, pos) => {
+      if (!num) return;
+      const el = tileEls[num];
+      const x = (pos % n) * cell + gap, y = Math.floor(pos / n) * cell + gap;
+      el.style.left = '0'; el.style.top = '0';
+      el.style.transform = `translate(${x + gap / 2}px, ${y + gap / 2}px)`;
+      el.classList.toggle('correct', num === pos + 1);
+    });
+  }
+
+  function tryMove(pos) {
+    if (solved) return;
+    const empty = tiles.indexOf(0);
+    if (!neighbors(empty).includes(pos)) return;
+    [tiles[empty], tiles[pos]] = [tiles[pos], tiles[empty]];
+    moves++; movesEl.textContent = moves;
+    render();
+    if (isSolved()) win();
+  }
+
+  function isSolved() {
+    for (let i = 0; i < n * n - 1; i++) if (tiles[i] !== i + 1) return false;
+    return true;
+  }
+
+  function win() {
+    solved = true;
+    winEl.textContent = `Solved in ${moves} moves!`;
+  }
+
+  // Arrow keys move the tile that sits on that side of the gap into it.
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    const empty = tiles.indexOf(0), r = Math.floor(empty / n), c = empty % n;
+    const map = {
+      ArrowUp:    r < n - 1 ? empty + n : -1,
+      ArrowDown:  r > 0     ? empty - n : -1,
+      ArrowLeft:  c < n - 1 ? empty + 1 : -1,
+      ArrowRight: c > 0     ? empty - 1 : -1,
+    };
+    if (e.key in map) { e.preventDefault(); if (map[e.key] >= 0) tryMove(map[e.key]); }
+  });
+
+  // Image: crop to a centered square so tiles aren't stretched.
+  function loadImage(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const side = Math.min(img.width, img.height);
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = Math.min(side, 1200);
+        canvas.getContext('2d').drawImage(img,
+          (img.width - side) / 2, (img.height - side) / 2, side, side,
+          0, 0, canvas.width, canvas.height);
+        imageUrl = canvas.toDataURL('image/jpeg', 0.9);
+        previewEl.src = imageUrl; previewEl.style.display = 'block';
+        newGame();
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  document.getElementById('imageInput').addEventListener('change', e => loadImage(e.target.files[0]));
+  document.getElementById('clearImage').addEventListener('click', () => {
+    imageUrl = null; previewEl.style.display = 'none'; newGame();
+  });
+  document.getElementById('showNumbers').addEventListener('change', e =>
+    document.body.classList.toggle('hide-numbers', !e.target.checked));
+  document.getElementById('newGame').addEventListener('click', newGame);
+  sizeInput.addEventListener('change', newGame);
+
+  boardEl.addEventListener('dragover', e => { e.preventDefault(); boardEl.classList.add('drag'); });
+  boardEl.addEventListener('dragleave', () => boardEl.classList.remove('drag'));
+  boardEl.addEventListener('drop', e => {
+    e.preventDefault(); boardEl.classList.remove('drag');
+    loadImage(e.dataTransfer.files[0]);
+  });
+
+  window.addEventListener('resize', () => { buildTiles(); render(); });
+
+  newGame();
+
+  // Inside the tickets app: tell the page our height so the frame fits without scrolling.
+  if (window.parent !== window) {
+    const report = () => parent.postMessage({ appHeight: document.documentElement.scrollHeight }, '*');
+    new ResizeObserver(report).observe(document.body);
+    report();
+  }
+</script>
+</body>
+</html>

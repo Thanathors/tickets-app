@@ -178,6 +178,14 @@
   .primary:hover { background: var(--accent); filter: brightness(1.08); }
   .err { color: var(--red); font-size: 13px; margin-top: 8px; min-height: 18px; }
 
+  /* apps */
+  .apps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; max-width: 820px; }
+  .app-card { text-align: left; display: flex; flex-direction: column; gap: 4px; padding: 14px; background: var(--surface);
+    border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 6px; font-weight: 400; font-size: 14px; }
+  .app-card:hover { background: var(--surface); border-color: var(--accent); }
+  .app-card b { font-family: var(--display); font-size: 18px; font-weight: 700; }
+  .app-frame { display: block; width: 100%; height: 760px; border: 0; background: transparent; }
+
   /* devlog (BestProjectEver) */
   .dl-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
   .dl-eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -271,6 +279,7 @@
   <nav id="section" class="section" aria-label="Section">
     <button data-section="tickets" class="on">Tickets</button>
     <button data-section="devlog">Devlog</button>
+    <button data-section="apps">Apps</button>
   </nav>
   <nav id="dlNav" class="hidden" aria-label="Devlog pages">
     <button data-dlpage="days" class="on">Days</button>
@@ -490,13 +499,14 @@ const update = (id, patch, what) => op({ kind: "update", id, patch }, `#${id} ${
 // ============ rendering ============
 function render() {
   setSync();
-  const section = state.view === "devlog" ? "devlog" : "tickets";
+  const section = state.view === "devlog" || state.view === "apps" ? state.view : "tickets";
   document.querySelectorAll("#section button").forEach((b) => b.classList.toggle("on", b.dataset.section === section));
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === state.view));
   $("#nav").classList.toggle("hidden", section !== "tickets");
   $("#dlNav").classList.toggle("hidden", section !== "devlog");
   document.querySelectorAll("#dlNav button").forEach((b) => b.classList.toggle("on", b.dataset.dlpage === dl.page));
   const main = $("#main");
+  if (section === "apps") { $("#epicFilter").classList.add("hidden"); renderApps(main); return; }
   if (!configured()) {
     main.innerHTML = `<div class="empty" style="padding:40px 0">Connect your GitHub repo to get started.
       <p><button class="primary" onclick="openSettings()">Open settings</button></p></div>`;
@@ -950,10 +960,42 @@ function openSettings() {
   };
 }
 
+// ============ apps ============
+// Small standalone pages in apps/, shown in a frame. To add one: drop the .html in apps/ and list it here.
+const APPS = [
+  { id: "sliding-puzzle", name: "Sliding Puzzle", file: "apps/sliding-puzzle.html",
+    desc: "Slide the tiles back in order. Pick the grid size and use your own image." },
+];
+const apps = { open: localStorage.getItem("apps.open") };
+const appTheme = () => {
+  const t = document.documentElement.dataset.theme;
+  return t === "dark" || t === "light" ? t : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+};
+function renderApps(main) {
+  const app = APPS.find((a) => a.id === apps.open);
+  // render() also runs on every sync; keep the running app (and its game) instead of reloading it.
+  if (app && main.querySelector(`.app-frame[data-app-id="${app.id}"]`)) return;
+  if (!app) {
+    main.innerHTML = `<div class="dl-head"><div><div class="dl-eyebrow">Small things</div><h2>Apps</h2></div></div>
+      <div class="apps-grid">${APPS.map((a) => `<button class="app-card" data-app="${a.id}"><b>${esc(a.name)}</b>
+        <span class="muted">${esc(a.desc)}</span></button>`).join("")}</div>`;
+    return;
+  }
+  main.innerHTML = `<div class="dl-head"><div><div class="dl-eyebrow"><button data-app="">← Apps</button></div>
+      <h2>${esc(app.name)}</h2></div></div>
+    <iframe class="app-frame" data-app-id="${app.id}" title="${esc(app.name)}" src="${app.file}?theme=${appTheme()}"></iframe>`;
+}
+function openApp(id) { apps.open = id || null; id ? localStorage.setItem("apps.open", id) : localStorage.removeItem("apps.open"); render(); }
+document.addEventListener("click", (e) => { const a = e.target.closest("[data-app]"); if (a) openApp(a.dataset.app); });
+addEventListener("message", (e) => {
+  const f = $(".app-frame");
+  if (f && e.source === f.contentWindow && e.data?.appHeight) f.style.height = e.data.appHeight + "px";
+});
+
 // ============ wiring ============
 function setView(view) {
   state.view = view;
-  if (view !== "devlog") { state.ticketView = view; localStorage.setItem("tickets.ticketView", view); }
+  if (view !== "devlog" && view !== "apps") { state.ticketView = view; localStorage.setItem("tickets.ticketView", view); }
   localStorage.setItem("tickets.view", view);
   render();
 }
@@ -963,7 +1005,9 @@ $("#nav").onclick = (e) => {
 };
 $("#section").onclick = (e) => {
   const b = e.target.closest("[data-section]"); if (!b) return;
-  setView(b.dataset.section === "devlog" ? "devlog" : state.ticketView);
+  const s = b.dataset.section;
+  if (s === "apps") apps.open = null;
+  setView(s === "tickets" ? state.ticketView : s);
 };
 $("#dlNav").onclick = (e) => {
   const b = e.target.closest("[data-dlpage]"); if (!b) return;
