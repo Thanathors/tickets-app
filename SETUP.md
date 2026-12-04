@@ -5,7 +5,7 @@ Two GitHub repos:
 | Repo | Visibility | Holds |
 |---|---|---|
 | `tickets` | **private** | `tickets.json`, `tickets.py`, `claude-skill/SKILL.md` (your data, from `C:\Users\dlarouche\tickets`) |
-| `tickets-app` | public | `index.html`, `manifest.webmanifest`, `icon.svg` (the app, no data) |
+| `tickets-app` | public | `index.html`, `manifest.webmanifest`, `sw.js` (offline), icons (the app, no data) |
 
 The app repo is public only because GitHub Pages is free for public repos. It holds no tickets; each device keeps its own token.
 
