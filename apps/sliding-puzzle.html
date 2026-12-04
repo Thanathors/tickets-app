@@ -48,7 +48,6 @@
     color: var(--text); background-color: var(--surface); border: 1px solid var(--line); background-repeat: no-repeat;
     transition: transform .15s ease;
   }
-  .tile.correct { border-color: var(--accent); }
   .tile.has-image { color: #fff; text-shadow: 0 1px 3px #000c; border: 0; }
   .hide-numbers .tile.has-image span { display: none; }
   #win { font-size: 18px; font-weight: 700; color: var(--teal); min-height: 1.4em; }
@@ -161,7 +160,6 @@
       const x = (pos % n) * cell + gap, y = Math.floor(pos / n) * cell + gap;
       el.style.left = '0'; el.style.top = '0';
       el.style.transform = `translate(${x + gap / 2}px, ${y + gap / 2}px)`;
-      el.classList.toggle('correct', num === pos + 1);
     });
   }
 
