@@ -965,9 +965,10 @@ function openSettings() {
 const APPS = [
   { id: "sliding-puzzle", name: "Sliding Puzzle", file: "apps/sliding-puzzle.html",
     desc: "Slide the tiles back in order. Pick the grid size and use your own image." },
-  { id: "zen-garden", name: "Zen Garden", file: "apps/zen-garden.html",
-    desc: "Rake patterns in the sand and place a few stones." },
 ];
+// Zen Garden was removed: clear what it saved on this device.
+for (const k of ["zen.garden", "zen.garden.rake", "zen.garden.sound"]) localStorage.removeItem(k);
+if (localStorage.getItem("apps.open") === "zen-garden") localStorage.removeItem("apps.open");
 const apps = { open: localStorage.getItem("apps.open") };
 const appTheme = () => {
   const t = document.documentElement.dataset.theme;
