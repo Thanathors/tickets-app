@@ -37,22 +37,34 @@
   .stats { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 13px; color: var(--muted); }
   .stats b { color: var(--text); }
   #board {
-    position: relative; width: var(--board); height: var(--board);
+    position: relative; width: var(--board); height: var(--board); touch-action: none;
     background: var(--cell); border: 1px solid var(--line); border-radius: 6px; padding: var(--gap);
   }
   #board.drag { outline: 2px dashed var(--accent); }
   .tile {
-    position: absolute; border-radius: 4px; cursor: pointer; user-select: none; touch-action: manipulation;
+    position: absolute; border-radius: 4px; cursor: pointer; user-select: none;
     display: flex; align-items: center; justify-content: center;
     font-family: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 700;
     color: var(--text); background-color: var(--surface); border: 1px solid var(--line); background-repeat: no-repeat;
-    transition: transform .15s ease;
+    box-shadow: 0 2px 0 var(--line);
+    /* slight overshoot so tiles "land" in place */
+    transition: transform .2s cubic-bezier(.25, 1.35, .5, 1), filter .1s;
   }
-  .tile.has-image { color: #fff; text-shadow: 0 1px 3px #000c; border: 0; }
+  .tile:active { filter: brightness(1.12); }
+  .tile.has-image { color: #fff; text-shadow: 0 1px 3px #000c; border: 0; box-shadow: none; }
   .hide-numbers .tile.has-image span { display: none; }
+  /* wrong tile: little shake (uses `translate`, separate from the position `transform`) */
+  .tile.nope { animation: nope .25s; }
+  @keyframes nope { 25% { translate: -4px 0; } 75% { translate: 4px 0; } }
+  /* solved: the missing tile drops in, then a wave runs across the board */
+  .tile.appear { animation: appear .35s cubic-bezier(.25, 1.5, .5, 1); }
+  @keyframes appear { from { opacity: 0; scale: .5; } }
+  .tile.wave { animation: wave .5s ease both; }
+  @keyframes wave { 40% { scale: 1.12; filter: brightness(1.2); } }
   #win { font-size: 18px; font-weight: 700; color: var(--teal); min-height: 1.4em; }
   #preview { max-width: 120px; max-height: 120px; border-radius: 6px; display: none; border: 1px solid var(--line); }
-  .hint { font-size: 12.5px; color: var(--muted); text-align: center; }
+  .hint { font-size: 12.5px; color: var(--muted); text-align: center; max-width: 480px; }
+  #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <script>
@@ -67,7 +79,8 @@
     <button id="newGame">New game</button>
     <label class="file-btn">Choose image<input type="file" id="imageInput" accept="image/*"></label>
     <button class="secondary" id="clearImage">No image</button>
-    <label><input type="checkbox" id="showNumbers" checked> Show numbers</label>
+    <label><input type="checkbox" id="showNumbers" checked> Numbers</label>
+    <label><input type="checkbox" id="sound"> Sound</label>
   </div>
 
   <div class="stats">
@@ -77,7 +90,8 @@
   <div id="board"></div>
   <div id="win"></div>
   <img id="preview" alt="Solved image">
-  <div class="hint">Click a tile next to the gap, or use the arrow keys. You can also drop an image onto the board.</div>
+  <div class="hint">Tap or swipe a tile into the gap. Tap any tile in the gap's row or column to slide the whole line. Arrow keys work too, and you can drop an image onto the board.</div>
+  <canvas id="fx"></canvas>
 
 <script>
   const boardEl = document.getElementById('board');
@@ -85,12 +99,17 @@
   const movesEl = document.getElementById('moves');
   const winEl = document.getElementById('win');
   const previewEl = document.getElementById('preview');
+  const soundBox = document.getElementById('sound');
+  const GAP = 4;
 
   let n = 4;              // grid size (n x n)
   let tiles = [];         // tiles[position] = tile number (0 = empty)
   let tileEls = [];       // DOM element per tile number
   let moves = 0, solved = false;
   let imageUrl = null;
+
+  soundBox.checked = localStorage.getItem('puzzle.sound') !== 'off';
+  soundBox.addEventListener('change', () => localStorage.setItem('puzzle.sound', soundBox.checked ? 'on' : 'off'));
 
   function newGame() {
     n = Math.max(2, Math.min(10, parseInt(sizeInput.value) || 4));
@@ -99,6 +118,7 @@
     shuffle();
     moves = 0; solved = false; winEl.textContent = '';
     movesEl.textContent = 0;
+    fireworks.stop();
     buildTiles();
     render();
   }
@@ -125,52 +145,73 @@
     return out;
   }
 
+  const cellSize = () => (boardEl.clientWidth - GAP * 2) / n;
+
+  function makeTile(num) {
+    const cell = cellSize(), inner = cell * n;
+    const el = document.createElement('div');
+    el.className = 'tile';
+    el.dataset.num = num;
+    el.style.width = el.style.height = (cell - GAP) + 'px';
+    el.style.fontSize = Math.max(12, cell * 0.38) + 'px';
+    el.innerHTML = '<span>' + num + '</span>';
+    if (imageUrl) {
+      const home = num - 1;
+      el.classList.add('has-image');
+      el.style.backgroundImage = `url(${imageUrl})`;
+      el.style.backgroundSize = `${inner}px ${inner}px`;
+      el.style.backgroundPosition = `${-(home % n) * cell - GAP / 2}px ${-Math.floor(home / n) * cell - GAP / 2}px`;
+    }
+    el.addEventListener('animationend', () => el.classList.remove('nope', 'appear', 'wave'));
+    boardEl.appendChild(el);
+    tileEls[num] = el;
+    return el;
+  }
+
   function buildTiles() {
     boardEl.innerHTML = '';
     tileEls = [];
-    const gap = 4;
-    const inner = boardEl.clientWidth - gap * 2;
-    const cell = inner / n;
-    const fontSize = Math.max(12, cell * 0.35);
-    for (let num = 1; num < n * n; num++) {
-      const el = document.createElement('div');
-      el.className = 'tile';
-      el.style.width = el.style.height = (cell - gap) + 'px';
-      el.style.fontSize = fontSize + 'px';
-      el.innerHTML = '<span>' + num + '</span>';
-      if (imageUrl) {
-        const home = num - 1;
-        el.classList.add('has-image');
-        el.style.backgroundImage = `url(${imageUrl})`;
-        el.style.backgroundSize = `${inner}px ${inner}px`;
-        el.style.backgroundPosition = `${-(home % n) * cell}px ${-Math.floor(home / n) * cell}px`;
-      }
-      el.addEventListener('click', () => tryMove(tiles.indexOf(num)));
-      boardEl.appendChild(el);
-      tileEls[num] = el;
-    }
-    boardEl._cell = cell;
+    for (let num = 1; num < n * n; num++) makeTile(num);
+    if (solved) makeTile(n * n);
+  }
+
+  function place(el, pos) {
+    const cell = cellSize();
+    const x = (pos % n) * cell + GAP * 1.5, y = Math.floor(pos / n) * cell + GAP * 1.5;
+    el.style.transform = `translate(${x}px, ${y}px)`;
   }
 
   function render() {
-    const cell = boardEl._cell, gap = 4;
-    tiles.forEach((num, pos) => {
-      if (!num) return;
-      const el = tileEls[num];
-      const x = (pos % n) * cell + gap, y = Math.floor(pos / n) * cell + gap;
-      el.style.left = '0'; el.style.top = '0';
-      el.style.transform = `translate(${x + gap / 2}px, ${y + gap / 2}px)`;
-    });
+    tiles.forEach((num, pos) => { if (num) place(tileEls[num], pos); });
+    if (solved && tileEls[n * n]) place(tileEls[n * n], n * n - 1);
   }
 
+  // Move the tile at pos into the gap. A tile further along the gap's row or column
+  // pushes every tile between it and the gap along with it.
   function tryMove(pos) {
-    if (solved) return;
+    if (solved || pos < 0) return;
     const empty = tiles.indexOf(0);
-    if (!neighbors(empty).includes(pos)) return;
-    [tiles[empty], tiles[pos]] = [tiles[pos], tiles[empty]];
-    moves++; movesEl.textContent = moves;
+    const sameRow = Math.floor(pos / n) === Math.floor(empty / n);
+    const sameCol = pos % n === empty % n;
+    if (pos === empty || (!sameRow && !sameCol)) { nope(pos); return; }
+    const step = sameRow ? Math.sign(pos - empty) : Math.sign(pos - empty) * n;
+    let count = 0;
+    for (let e = empty; e !== pos; e += step) {
+      [tiles[e], tiles[e + step]] = [tiles[e + step], tiles[e]];
+      count++;
+    }
+    moves += count; movesEl.textContent = moves;
     render();
-    if (isSolved()) win();
+    sound.slide(count);
+    navigator.vibrate?.(8);
+    if (isSolved()) { solved = true; setTimeout(win, 180); }
+  }
+
+  function nope(pos) {
+    const el = tileEls[tiles[pos]];
+    if (!el) return;
+    el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope');
+    sound.nope();
   }
 
   function isSolved() {
@@ -179,24 +220,175 @@
   }
 
   function win() {
-    solved = true;
     winEl.textContent = `Solved in ${moves} moves!`;
+    const last = makeTile(n * n);
+    place(last, n * n - 1);
+    last.classList.add('appear');
+    setTimeout(() => {
+      for (let pos = 0; pos < n * n; pos++) {
+        const el = tileEls[pos + 1];
+        el.style.animationDelay = ((pos % n) + Math.floor(pos / n)) * 45 + 'ms';
+        el.classList.add('wave');
+      }
+    }, 380);
+    sound.win();
+    navigator.vibrate?.([30, 60, 30]);
+    fireworks.start();
   }
 
-  // Arrow keys move the tile that sits on that side of the gap into it.
-  document.addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT') return;
-    const empty = tiles.indexOf(0), r = Math.floor(empty / n), c = empty % n;
-    const map = {
-      ArrowUp:    r < n - 1 ? empty + n : -1,
-      ArrowDown:  r > 0     ? empty - n : -1,
-      ArrowLeft:  c < n - 1 ? empty + 1 : -1,
-      ArrowRight: c > 0     ? empty - 1 : -1,
-    };
-    if (e.key in map) { e.preventDefault(); if (map[e.key] >= 0) tryMove(map[e.key]); }
+  // ---------- input ----------
+  // Pointer: a short tap moves that tile; a swipe moves the tile next to the gap in that direction.
+  let down = null;
+  boardEl.addEventListener('pointerdown', e => {
+    sound.unlock();
+    const tile = e.target.closest('.tile');
+    down = { x: e.clientX, y: e.clientY, num: tile ? +tile.dataset.num : 0 };
+  });
+  boardEl.addEventListener('pointerup', e => {
+    if (!down) return;
+    const dx = e.clientX - down.x, dy = e.clientY - down.y;
+    if (Math.hypot(dx, dy) > 20) {
+      if (Math.abs(dx) > Math.abs(dy)) moveDir(dx < 0 ? 'left' : 'right');
+      else moveDir(dy < 0 ? 'up' : 'down');
+    } else if (down.num) {
+      tryMove(tiles.indexOf(down.num));
+    }
+    down = null;
   });
 
-  // Image: crop to a centered square so tiles aren't stretched.
+  // Direction = the way the tile travels into the gap.
+  function moveDir(dir) {
+    const empty = tiles.indexOf(0), r = Math.floor(empty / n), c = empty % n;
+    const from = {
+      up:    r < n - 1 ? empty + n : -1,
+      down:  r > 0     ? empty - n : -1,
+      left:  c < n - 1 ? empty + 1 : -1,
+      right: c > 0     ? empty - 1 : -1,
+    }[dir];
+    tryMove(from);
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    const dir = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key];
+    if (dir) { e.preventDefault(); sound.unlock(); moveDir(dir); }
+  });
+
+  // ---------- sound (made on the fly, no files) ----------
+  const sound = (() => {
+    let ctx = null;
+    const on = () => soundBox.checked && ctx;
+    function tone(freq, start, dur, type = 'triangle', vol = 0.15, endFreq) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, start);
+      if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, start + dur);
+      g.gain.setValueAtTime(vol, start);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      o.connect(g).connect(ctx.destination);
+      o.start(start); o.stop(start + dur);
+    }
+    function noise(start, dur, vol) {
+      const buf = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+      const src = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = 1800;
+      g.gain.value = vol;
+      src.buffer = buf; src.connect(f).connect(g).connect(ctx.destination);
+      src.start(start);
+    }
+    return {
+      unlock() {
+        if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
+        if (ctx?.state === 'suspended') ctx.resume();
+      },
+      // soft wooden "tock"; one per tile when a whole line slides
+      slide(count) {
+        if (!on()) return;
+        const t0 = ctx.currentTime;
+        for (let i = 0; i < count; i++) {
+          const f = 420 + Math.random() * 60 - i * 25;
+          tone(f, t0 + i * 0.035, 0.08, 'triangle', 0.18, f * 0.6);
+        }
+      },
+      nope() { if (on()) tone(140, ctx.currentTime, 0.12, 'sine', 0.15, 90); },
+      win() {
+        if (!on()) return;
+        const t0 = ctx.currentTime;
+        [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, t0 + i * 0.09, 0.35, 'triangle', 0.12));
+      },
+      pop() { if (on()) noise(ctx.currentTime, 0.25, 0.25); },
+    };
+  })();
+
+  // ---------- fireworks ----------
+  const fireworks = (() => {
+    const canvas = document.getElementById('fx'), g = canvas.getContext('2d');
+    const COLORS = ['#e0a84a', '#f6d27a', '#5fb7b5', '#ef6b6b', '#8ab4ff', '#c58cf0', '#ffffff'];
+    let rockets = [], sparks = [], until = 0, nextLaunch = 0, raf = 0;
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    function launch() {
+      const w = innerWidth, h = innerHeight;
+      rockets.push({
+        x: w * (0.15 + Math.random() * 0.7), y: h,
+        vx: (Math.random() - 0.5) * 1.5, vy: -(h / 70 + Math.random() * h / 140),
+        color: COLORS[Math.floor(Math.random() * COLORS.length)],
+      });
+    }
+    function burst(r) {
+      const count = 60 + Math.floor(Math.random() * 40);
+      const second = COLORS[Math.floor(Math.random() * COLORS.length)];
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2, s = 1 + Math.random() * 3.5;
+        sparks.push({ x: r.x, y: r.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+          life: 1, decay: 0.012 + Math.random() * 0.012, color: Math.random() < 0.7 ? r.color : second });
+      }
+      sound.pop();
+    }
+    function frame(now) {
+      g.clearRect(0, 0, innerWidth, innerHeight);
+      if (now < until && now > nextLaunch) { launch(); nextLaunch = now + 250 + Math.random() * 350; }
+      rockets = rockets.filter(r => {
+        r.x += r.vx; r.y += r.vy; r.vy += 0.12;
+        g.fillStyle = r.color; g.fillRect(r.x - 1.5, r.y - 1.5, 3, 6);
+        if (r.vy > -1) { burst(r); return false; }
+        return true;
+      });
+      sparks = sparks.filter(s => {
+        s.x += s.vx; s.y += s.vy; s.vx *= 0.98; s.vy = s.vy * 0.98 + 0.04; s.life -= s.decay;
+        if (s.life <= 0) return false;
+        g.globalAlpha = s.life;
+        g.fillStyle = s.color;
+        g.beginPath(); g.arc(s.x, s.y, 2.2 * s.life + 0.6, 0, Math.PI * 2); g.fill();
+        return true;
+      });
+      g.globalAlpha = 1;
+      if (now < until || rockets.length || sparks.length) raf = requestAnimationFrame(frame);
+      else raf = 0;
+    }
+    addEventListener('resize', resize);
+    resize();
+    return {
+      start() {
+        const now = performance.now();
+        until = now + 3000; nextLaunch = now;
+        launch(); launch();
+        if (!raf) raf = requestAnimationFrame(frame);
+      },
+      stop() {
+        cancelAnimationFrame(raf); raf = 0; rockets = []; sparks = []; until = 0;
+        g.clearRect(0, 0, innerWidth, innerHeight);
+      },
+    };
+  })();
+
+  // ---------- image: crop to a centered square so tiles aren't stretched ----------
   function loadImage(file) {
     if (!file || !file.type.startsWith('image/')) return;
     const reader = new FileReader();
