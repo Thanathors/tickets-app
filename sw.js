@@ -1,6 +1,6 @@
 // Offline support. Pages and files of this site: network first (new versions show up at once),
 // cached copy when offline. Google Fonts: cached copy first. GitHub API calls are never touched.
-const CACHE = "tickets-v2";
+const CACHE = "tickets-v3";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "apps/sliding-puzzle.html"];
 
 self.addEventListener("install", (e) => {

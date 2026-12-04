@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Tickets",
-  "short_name": "Tickets",
-  "description": "My epics, tasks and bugs",
+  "name": "David's",
+  "short_name": "David's",
+  "description": "My tickets, devlog and apps",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

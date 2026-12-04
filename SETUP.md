@@ -1,4 +1,4 @@
-# Tickets: setup
+# David's: setup
 
 Two GitHub repos:
 
