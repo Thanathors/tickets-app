@@ -936,15 +936,16 @@ function openSettings() {
         <label class="f">API URL</label><input class="full" type="text" id="sApi" value="${esc(cfg.api)}">
       </details>
       <div class="err" id="sErr"></div>
-      <footer><button class="danger" id="sForget" title="Remove the token and cached tickets from this device">Sign out</button>
+      <footer><button class="danger" id="sForget" title="Remove the token and cached tickets, devlog and apps from this device">Sign out</button>
         <div class="spacer"></div><button class="primary" id="sSave">Save &amp; connect</button></footer>
     </div></div>`;
   const close = () => { $("#modalRoot").innerHTML = ""; };
   $("#closeBtn").onclick = close;
   $("#scrim").onclick = (e) => { if (e.target.id === "scrim") close(); };
   $("#sForget").onclick = () => {
-    if (!confirm("Remove the token and cached tickets from this device?")) return;
-    ["tickets.cfg", "tickets.cache", "tickets.sha"].forEach((k) => localStorage.removeItem(k));
+    if (!confirm("Remove the token and cached tickets, devlog and apps from this device?")) return;
+    Object.keys(localStorage).filter((k) => /^(tickets|devlog|apps)\./.test(k))
+      .forEach((k) => localStorage.removeItem(k));
     location.reload();
   };
   $("#sSave").onclick = async () => {
@@ -961,32 +962,79 @@ function openSettings() {
 }
 
 // ============ apps ============
-// Small standalone pages in apps/, shown in a frame. To add one: drop the .html in apps/ and list it here.
-const APPS = [
-  { id: "sliding-puzzle", name: "Sliding Puzzle", file: "apps/sliding-puzzle.html",
-    desc: "Slide the tiles back in order. Pick the grid size and use your own image." },
-];
+// Small standalone pages kept in the private data repo, like the tickets: apps/apps.json lists them,
+// each is an .html in apps/. They load with the token and show in a frame. To add one: drop the .html
+// in apps/ of the data repo and list it in apps/apps.json.
+async function fetchText(path) {
+  const r = await fetch(`${fileUrl(path)}?ref=${encodeURIComponent(cfg.branch)}`, { headers: headers(), cache: "no-store" });
+  if (r.status === 404) return null;
+  if (r.status === 401) throw new Error("GitHub rejected the token — check Settings");
+  if (!r.ok) throw new Error(`GitHub error ${r.status}`);
+  return b64decode((await r.json()).content);
+}
+const appsDir = () => cfg.path.replace(/[^/]*$/, "apps/");
 // Zen Garden was removed: clear what it saved on this device.
 for (const k of ["zen.garden", "zen.garden.rake", "zen.garden.sound"]) localStorage.removeItem(k);
 if (localStorage.getItem("apps.open") === "zen-garden") localStorage.removeItem("apps.open");
-const apps = { open: localStorage.getItem("apps.open") };
+const apps = { open: localStorage.getItem("apps.open"), list: JSON.parse(localStorage.getItem("apps.list") || "null"),
+  html: {}, loading: false, error: null };
 const appTheme = () => {
   const t = document.documentElement.dataset.theme;
   return t === "dark" || t === "light" ? t : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 };
+async function appsRefresh() {
+  if (!configured() || apps.loading) return;
+  apps.loading = true;
+  try {
+    const text = await fetchText(appsDir() + "apps.json");
+    const list = text ? JSON.parse(text).apps || [] : [];
+    const changed = JSON.stringify(list) !== JSON.stringify(apps.list);
+    apps.list = list; apps.error = null;
+    localStorage.setItem("apps.list", JSON.stringify(list));
+    if (changed && state.view === "apps" && !$(".app-frame")) render();
+  } catch (e) { apps.error = e.message; if (state.view === "apps" && !apps.list) render(); }
+  finally { apps.loading = false; }
+}
+// The page's html, from this device's cache or the repo (then cached for offline use).
+async function appHtml(app) {
+  const key = "apps.page." + app.id;
+  const cached = localStorage.getItem(key);
+  const fresh = fetchText(cfg.path.replace(/[^/]*$/, "") + app.file).then((t) => {
+    if (t != null) { try { localStorage.setItem(key, t); } catch {} }
+    return t;
+  });
+  if (cached != null) { fresh.catch(() => {}); return cached; }
+  const t = await fresh;
+  if (t == null) throw new Error(`${app.file} isn't in the repo`);
+  return t;
+}
 function renderApps(main) {
-  const app = APPS.find((a) => a.id === apps.open);
+  if (!configured()) {
+    main.innerHTML = `<div class="empty" style="padding:40px 0">Connect your GitHub repo to get started.
+      <p><button class="primary" onclick="openSettings()">Open settings</button></p></div>`;
+    return;
+  }
+  if (!apps.list) { main.innerHTML = `<div class="empty">${apps.error ? esc(apps.error) : "Loading apps…"}</div>`; appsRefresh(); return; }
+  const app = apps.list.find((a) => a.id === apps.open);
   // render() also runs on every sync; keep the running app (and its game) instead of reloading it.
-  if (app && main.querySelector(`.app-frame[data-app-id="${app.id}"]`)) return;
+  if (app && main.querySelector(`.app-frame[data-app-id="${CSS.escape(app.id)}"]`)) return;
   if (!app) {
     main.innerHTML = `<div class="dl-head"><div><div class="dl-eyebrow">Small things</div><h2>Apps</h2></div></div>
-      <div class="apps-grid">${APPS.map((a) => `<button class="app-card" data-app="${a.id}"><b>${esc(a.name)}</b>
-        <span class="muted">${esc(a.desc)}</span></button>`).join("")}</div>`;
+      ${apps.list.length ? `<div class="apps-grid">${apps.list.map((a) => `<button class="app-card" data-app="${esc(a.id)}"><b>${esc(a.name)}</b>
+        <span class="muted">${esc(a.desc || "")}</span></button>`).join("")}</div>` : `<div class="empty">No apps yet.</div>`}`;
     return;
   }
   main.innerHTML = `<div class="dl-head"><div><div class="dl-eyebrow"><button data-app="">← Apps</button></div>
       <h2>${esc(app.name)}</h2></div></div>
-    <iframe class="app-frame" data-app-id="${app.id}" title="${esc(app.name)}" src="${app.file}?theme=${appTheme()}"></iframe>`;
+    <div class="empty" id="appStatus">Loading…</div>`;
+  appHtml(app).then((html) => {
+    if (apps.open !== app.id || state.view !== "apps") return;
+    const f = document.createElement("iframe");
+    f.className = "app-frame"; f.dataset.appId = app.id; f.title = app.name;
+    // the app reads ?theme= from its URL when served as a file; here it gets the theme on <html> instead
+    f.srcdoc = html.replace(/<html\b/i, `<html data-theme="${appTheme()}"`);
+    $("#appStatus")?.replaceWith(f);
+  }).catch((e) => { const s = $("#appStatus"); if (s) s.textContent = e.message; });
 }
 function openApp(id) { apps.open = id || null; id ? localStorage.setItem("apps.open", id) : localStorage.removeItem("apps.open"); render(); }
 document.addEventListener("click", (e) => { const a = e.target.closest("[data-app]"); if (a) openApp(a.dataset.app); });
@@ -1009,7 +1057,7 @@ $("#nav").onclick = (e) => {
 $("#section").onclick = (e) => {
   const b = e.target.closest("[data-section]"); if (!b) return;
   const s = b.dataset.section;
-  if (s === "apps") apps.open = null;
+  if (s === "apps") { apps.open = null; appsRefresh(); }
   setView(s === "tickets" ? state.ticketView : s);
 };
 $("#dlNav").onclick = (e) => {

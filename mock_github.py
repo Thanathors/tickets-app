@@ -70,4 +70,6 @@ if __name__ == "__main__":
         FILES["tickets.json"] = Path(sys.argv[1]).read_bytes()
         dl = Path(sys.argv[1]).with_name("devlog.json")
         if dl.is_file(): FILES["devlog.json"] = dl.read_bytes()
+        for f in Path(sys.argv[1]).with_name("apps").glob("*"):
+            if f.is_file(): FILES["apps/" + f.name] = f.read_bytes()
     ThreadingHTTPServer(("127.0.0.1", 8766), H).serve_forever()
