@@ -4,10 +4,10 @@ Two GitHub repos:
 
 | Repo | Visibility | Holds |
 |---|---|---|
-| `tickets` | **private** | `tickets.json`, `devlog.json`, `apps/` (Apps tab pages), `tickets.py`, `claude-skill/SKILL.md` (your data, from `C:\Users\dlarouche\tickets`) |
+| `tickets` | **private** | `tickets.json`, `todo.json` (To do tab), `devlog.json`, `apps/` (Apps tab pages), `tickets.py`, `claude-skill/SKILL.md` (your data, from `C:\Users\dlarouche\tickets`) |
 | `tickets-app` | public | `index.html`, `manifest.webmanifest`, `sw.js` (offline), icons (the app shell, no data) |
 
-The app repo is public only because GitHub Pages is free for public repos. It holds no tickets, devlog or apps: everything shown comes from the private repo through each device's own token.
+The app repo is public only because GitHub Pages is free for public repos. It holds no tickets, to-dos, devlog or apps: everything shown comes from the private repo through each device's own token.
 
 ## 1. GitHub (once)
 
