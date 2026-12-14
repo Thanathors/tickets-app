@@ -321,8 +321,8 @@
 <header>
   <h1>David's</h1>
   <nav id="section" class="section" aria-label="Section">
+    <button data-section="todo">To Do</button>
     <button data-section="tickets" class="on">Tickets</button>
-    <button data-section="todo">To do</button>
     <button data-section="devlog">Devlog</button>
     <button data-section="apps">Apps</button>
   </nav>
@@ -896,7 +896,7 @@ document.addEventListener("submit", async (e) => {
   } catch (x) { $("#dlErr").textContent = x.message; }
 });
 
-// ============ to do (simple checklist) ============
+// ============ To Do (simple checklist) ============
 // todo.json next to tickets.json:
 // { version: 1, categories: [{ id, name }], items: [{ id, text, done, cat: id|null, created, doneAt }] }
 // Ids are short strings made on the device, so changes replay on top of another device's save without remapping.
@@ -926,7 +926,7 @@ function tdApply(d, o) {
 function tdOp(o, message) {
   o.at = now();
   tdApply(td.data, o);
-  td.pending.push({ op: o, message: "To do: " + message });
+  td.pending.push({ op: o, message: "To Do: " + message });
   tdCache(); render(); tdFlush();
 }
 async function tdFlush() {
@@ -1006,7 +1006,7 @@ function renderTodo(main) {
     </section>`;
   };
   main.innerHTML = `
-    <div class="dl-head"><div><div class="dl-eyebrow">Checklist</div><h2>To do</h2></div>
+    <div class="dl-head"><div><div class="dl-eyebrow">Checklist</div><h2>To Do</h2></div>
       <div class="dl-stats"><span><b>${open}</b>left</span><span><b>${done}</b>done</span></div></div>
     <form class="add" id="tdAdd">
       <select id="tdCat" title="Category for the new item">${tdCatOptions(categories.some((c) => c.id === addCat) ? addCat : null)}</select>

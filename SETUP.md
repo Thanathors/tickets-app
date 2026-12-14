@@ -4,7 +4,7 @@ Two GitHub repos:
 
 | Repo | Visibility | Holds |
 |---|---|---|
-| `tickets` | **private** | `tickets.json`, `todo.json` (To do tab), `devlog.json`, `apps/` (Apps tab pages), `tickets.py`, `claude-skill/SKILL.md` (your data, from `C:\Users\dlarouche\tickets`) |
+| `tickets` | **private** | `tickets.json`, `todo.json` (To Do tab), `devlog.json`, `apps/` (Apps tab pages), `tickets.py`, `todo.py` (your data, from `C:\Users\dlarouche\tickets`) |
 | `tickets-app` | public | `index.html`, `manifest.webmanifest`, `sw.js` (offline), icons (the app shell, no data) |
 
 The app repo is public only because GitHub Pages is free for public repos. It holds no tickets, to-dos, devlog or apps: everything shown comes from the private repo through each device's own token.
@@ -50,12 +50,7 @@ After a minute it's at `https://YOUR_USERNAME.github.io/tickets-app/`.
 
 **Claude on the personal PC:**
 
-```bash
-git clone https://github.com/YOUR_USERNAME/tickets.git ~/tickets
-mkdir -p ~/.claude/skills/todo && cp ~/tickets/claude-skill/SKILL.md ~/.claude/skills/todo/
-```
-
-Then set `git config user.name` / `user.email` inside `~/tickets`, like on this PC.
+Run `setup-pc.sh` in Git Bash (see the top of that file). It gets `~/tickets` and `~/claude-shared`, and links the `/ticket` and `/todo` skills.
 
 ## Notes
 
