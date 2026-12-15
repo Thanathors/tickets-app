@@ -5,7 +5,7 @@ Two GitHub repos:
 | Repo | Visibility | Holds |
 |---|---|---|
 | `tickets` | **private** | `tickets.json`, `todo.json` (To Do tab), `devlog.json`, `apps/` (Apps tab pages), `tickets.py`, `todo.py` (your data, from `C:\Users\dlarouche\tickets`) |
-| `tickets-app` | public | `index.html`, `manifest.webmanifest`, `sw.js` (offline), icons (the app shell, no data) |
+| `tickets-app` | public | `index.html`, `js/` (the app's code, one file per section), `manifest.webmanifest`, `sw.js` (offline), icons (the app shell, no data) |
 
 The app repo is public only because GitHub Pages is free for public repos. It holds no tickets, to-dos, devlog or apps: everything shown comes from the private repo through each device's own token.
 
@@ -38,7 +38,7 @@ Git asks you to sign in to GitHub in the browser the first time.
 
 ## 3. Publish the app
 
-Upload the three app files (`index.html`, `manifest.webmanifest`, `icon.svg`) to `tickets-app`, either through **Add file → Upload files** on GitHub or with git. Then go to Settings → Pages → Source: **Deploy from a branch**, `main`, `/ (root)` → Save.
+Upload the app files (`index.html`, the `js/` folder, `manifest.webmanifest`, `sw.js` and the icons) to `tickets-app`, either through **Add file → Upload files** on GitHub or with git. Then go to Settings → Pages → Source: **Deploy from a branch**, `main`, `/ (root)` → Save.
 
 After a minute it's at `https://YOUR_USERNAME.github.io/tickets-app/`.
 

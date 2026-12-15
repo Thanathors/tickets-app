@@ -38,8 +38,10 @@ class H(BaseHTTPRequestHandler):
         if f is None:
             name = {"/": "index.html"}.get(p, p.lstrip("/"))
             fp = HERE / name
-            if fp.is_file() and fp.suffix in (".html", ".svg", ".webmanifest"):
-                ct = {".html": "text/html", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json"}[fp.suffix]
+            types = {".html": "text/html", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".js": "text/javascript"}
+            # (not sw.js: the API here is on the same origin, which the real service worker would cache)
+            if fp.is_file() and fp.suffix in types and fp.name != "sw.js":
+                ct = types[fp.suffix]
                 return self.send(200, fp.read_bytes(), ct)
             return self.send(404, b"{}")
         if f not in FILES: return self.send(404, b'{"message":"Not Found"}')
