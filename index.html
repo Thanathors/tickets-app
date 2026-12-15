@@ -137,6 +137,14 @@
   .empty { color: var(--muted); font-size: 13px; padding: 8px 4px; }
   .seg.tabs { display: none; }
 
+  /* undo toast */
+  #toast { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
+    bottom: calc(12px + max(var(--bar-h, 0px), env(safe-area-inset-bottom))); max-width: calc(100% - 24px);
+    display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; background: var(--surface); border: 1px solid var(--line);
+    border-left: 3px solid var(--accent); border-radius: 6px; box-shadow: 0 8px 30px rgba(0, 0, 0, .25); }
+  #toast .msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #toast .primary { padding: 5px 12px; }
+  #toast #toastX { color: var(--muted); }
   /* search + filters */
   .filters { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; }
   .filters .q { position: relative; flex: 1 1 220px; max-width: 360px; display: flex; }
@@ -390,6 +398,7 @@
 </div>
 <main id="main"></main>
 <div id="modalRoot"></div>
+<div id="toast" class="hidden" role="status" aria-live="polite"></div>
 
 <script>
 // ============ storage format (shared with tickets.py) ============
@@ -407,6 +416,7 @@ const POLL_MS = 30000;
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const now = () => new Date().toISOString().replace(/\.\d+Z$/, "Z");
+const setVar = (k, v) => document.documentElement.style.setProperty(k, v);
 
 // ============ settings (per device) ============
 const cfg = JSON.parse(localStorage.getItem("tickets.cfg") || "{}");
@@ -528,10 +538,13 @@ function setSync() {
   $("span", el).textContent = error ? error : busy ? "Saving…" : "Synced";
 }
 
-function op(o, message) {
-  o.at = now();
-  apply(state.data, o, {});
-  state.pending.push({ op: o, message });
+function op(o, message) { runOps([{ op: o, message }]); }
+// Several ops saved together (one commit), and undone together: `label` names the step in the undo toast.
+function runOps(list, label = list[0]?.message, undoable = true) {
+  if (!list.length) return;
+  const before = undoable ? snapshot() : null;
+  for (const p of list) { p.op.at = now(); apply(state.data, p.op, {}); state.pending.push(p); }
+  if (before) recordUndo(label, before);
   cache(); render(); flush();
 }
 
@@ -541,7 +554,7 @@ async function flush() {
   try {
     while (state.pending.length) {
       const batch = state.pending.length;
-      const message = state.pending.map((p) => p.message).join("; ");
+      const message = state.pending.map((p) => p.message).filter(Boolean).join("; ");
       try {
         state.sha = await pushRemote(serialize(state.data), state.sha, message);
         state.pending.splice(0, batch);
@@ -553,6 +566,7 @@ async function flush() {
         const map = {};
         state.pending.forEach((p) => apply(remote.data, p.op, map));
         if (state.openId != null && map[state.openId] != null) state.openId = map[state.openId];
+        remapUndo(map);
         state.data = remote.data; state.sha = remote.sha;
         render();
       }
@@ -594,6 +608,103 @@ function createTicket(fields) {
   return state.data.nextId - 1;
 }
 const update = (id, patch, what) => op({ kind: "update", id, patch }, `#${id} ${what}`);
+
+// ============ undo ============
+// Each change remembers what the tickets it touched looked like before. Undo issues the inverse ops through
+// the normal queue (so it syncs, and works offline): update ↔ update with the old values, archive ↔ restore,
+// create ↔ delete, and a deleted ticket is created again (with a new id) with its old fields and epic.
+// Only the fields the change touched are put back, so edits made since on another device stay.
+const UNDO_FIELDS = ["type", "title", "description", "status", "epic", "priority"];
+const undoStack = [];
+const snapshot = () => new Map(tickets().map((t) => [t.id, { ...t }]));
+const norm = (f, v) => f === "archived" ? !!v : f === "description" ? v || "" : v ?? null;
+const differs = (a, b, f) => norm(f, a[f]) !== norm(f, b[f]);
+
+function recordUndo(label, before) {
+  const after = snapshot(), changes = [];
+  for (const [id, b] of before) {
+    const a = after.get(id);
+    if (!a || [...UNDO_FIELDS, "archived"].some((f) => differs(a, b, f))) changes.push({ id, before: b, after: a ?? null });
+  }
+  for (const [id, a] of after) if (!before.has(id)) changes.push({ id, before: null, after: a });
+  if (!changes.length) return;
+  undoStack.push({ label, changes });
+  if (undoStack.length > 50) undoStack.shift();
+  showToast(label, true);
+}
+
+function undo() {
+  const u = undoStack.pop();
+  if (!u || !state.data) return;
+  const list = [], newId = {};  // deleted id -> id of the re-created ticket
+  const push = (o) => { o.at = now(); apply(state.data, o, {}); list.push({ op: o, message: list.length ? "" : `Undo: ${u.label}` }); };
+  const live = (x) => x == null ? null : newId[x] ?? (byId(x) ? x : null);  // an epic, if it still exists
+  // 1. remove what the change created
+  const made = u.changes.filter((c) => !c.before && byId(c.id)).map((c) => c.id);
+  if (made.length) push({ kind: "delete", ids: made });
+  // 2. bring back what it deleted, epics first so their tickets can point at them again
+  const gone = u.changes.filter((c) => !c.after && !byId(c.id))
+    .sort((a, b) => (b.before.type === "epic") - (a.before.type === "epic"));
+  for (const c of gone) {
+    newId[c.id] = state.data.nextId;
+    push({ kind: "create", ticket: { ...c.before, id: state.data.nextId, epic: c.before.type === "epic" ? null : live(c.before.epic) } });
+  }
+  const kept = u.changes.filter((c) => c.before && c.after && byId(c.id));
+  // 3. archived flags. Archiving an epic also (un)archives its tickets, so epics go first, then each
+  //    ticket is set back to where it should be (tickets the change didn't touch stay as they are now).
+  const want = new Map(tickets().map((t) => [t.id, !!t.archived]));
+  kept.forEach((c) => want.set(c.id, !!c.before.archived));
+  const setArchived = (pick) => [true, false].forEach((v) => {
+    const ids = tickets().filter((t) => pick(t) && want.get(t.id) === v && !!t.archived !== v).map((t) => t.id);
+    if (ids.length) push({ kind: "archive", ids, value: v });
+  });
+  setArchived((t) => t.type === "epic");
+  setArchived((t) => t.type !== "epic");
+  // 4. fields, type changes first (turning an epic back into one comes before its tickets rejoin it)
+  kept.sort((a, b) => differs(b.before, b.after, "type") - differs(a.before, a.after, "type"));
+  for (const c of kept) {
+    const patch = {};
+    for (const f of UNDO_FIELDS) if (differs(c.before, c.after, f)) patch[f] = f === "epic" ? live(c.before.epic) : c.before[f];
+    if (Object.keys(patch).length) push({ kind: "update", id: c.id, patch });
+  }
+  // an open ticket shows the restored values, not what was in its boxes
+  if (state.openId != null && u.changes.some((c) => c.id === state.openId)) $("#modalRoot").innerHTML = "";
+  if (list.length) { state.pending.push(...list); cache(); render(); flush(); }
+  const back = gone.filter((c) => c.before.type !== "epic" || gone.length === 1).map((c) => `#${newId[c.id]}`);
+  showToast(`Undone: ${u.label}${back.length && back.length <= 3 ? ` — back as ${back.join(", ")}` : ""}`, false);
+}
+
+// a save that had to replay on top of another device's gives new tickets new ids
+function remapUndo(map) {
+  const m = (x) => x != null && map[x] != null ? map[x] : x;
+  for (const u of undoStack) for (const c of u.changes) {
+    c.id = m(c.id);
+    for (const t of [c.before, c.after]) if (t) { t.id = m(t.id); t.epic = m(t.epic); }
+  }
+}
+
+let toastTimer = null;
+function showToast(text, canUndo) {
+  const el = $("#toast");
+  el.innerHTML = `<span class="msg">${esc(text)}</span>
+    ${canUndo ? `<button type="button" class="primary" data-undo title="Undo (Ctrl+Z)">Undo</button>` : ""}
+    <button type="button" id="toastX" aria-label="Dismiss">✕</button>`;
+  el.classList.remove("hidden");
+  setVar("--toast-h", el.offsetHeight + 12 + "px");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, canUndo ? 6000 : 3000);
+}
+function hideToast() { clearTimeout(toastTimer); $("#toast").classList.add("hidden"); setVar("--toast-h", "0px"); }
+$("#toast").addEventListener("click", (e) => {
+  if (e.target.closest("[data-undo]")) undo();
+  else if (e.target.closest("#toastX")) hideToast();
+});
+// keep the toast while the pointer or focus is on it
+$("#toast").addEventListener("pointerenter", () => clearTimeout(toastTimer));
+$("#toast").addEventListener("pointerleave", () => {
+  clearTimeout(toastTimer);
+  if (!$("#toast").classList.contains("hidden")) toastTimer = setTimeout(hideToast, 3000);
+});
 
 // ============ search + filters ============
 // Every word must match: "12" or "#12" finds ticket 12 ("12" also finds it in the text), anything else
@@ -781,13 +892,14 @@ function cardHtml(t) {
 // dragging the column tabs are drop targets too (hovering one switches to that column).
 const DRAG_PX = 6, HOLD_MS = 300, HOLD_SLOP = 10, TAB_HOVER_MS = 550, EDGE = 56;
 let press = null;      // a pointer is down on a card, not dragging yet
-let noClickUntil = 0;  // swallow the click that follows a drop
-const swallowClick = () => { noClickUntil = Date.now() + 400; };
+let noClickUntil = 0;  // swallow the click that follows a drop (it lands on the board, never elsewhere)
+const swallowClick = () => { noClickUntil = Date.now() + 300; };
 document.addEventListener("click", (e) => {
-  if (Date.now() < noClickUntil) { noClickUntil = 0; e.stopImmediatePropagation(); e.preventDefault(); }
+  if (Date.now() < noClickUntil && e.target.closest?.("#main")) { noClickUntil = 0; e.stopImmediatePropagation(); e.preventDefault(); }
 }, true);
 
 document.addEventListener("pointerdown", (e) => {
+  noClickUntil = 0;  // a new press: its click is a real one
   const card = e.target.closest("#main .board .card");
   if (!card || state.drag || !e.isPrimary || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
   press = { id: +card.dataset.id, card, x: e.clientX, y: e.clientY, pid: e.pointerId, touch: e.pointerType === "touch" };
@@ -1562,6 +1674,9 @@ document.addEventListener("keydown", (e) => {
   // cards are focusable: Enter or Space opens one
   if ((e.key === "Enter" || e.key === " ") && e.target.matches?.("#main .card")) { e.preventDefault(); e.target.click(); return; }
   if (e.key === "Escape" && $("#modalRoot").innerHTML) { state.openId != null ? closeModal() : ($("#modalRoot").innerHTML = ""); return; }
+  // Ctrl/Cmd+Z undoes the last ticket change (text boxes keep their own undo)
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z" && !e.target.closest?.("input, textarea")
+      && !SECTIONS.includes(state.view) && undoStack.length && !state.drag) { e.preventDefault(); undo(); return; }
   if (e.target.closest?.("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "n" && state.view === "board" && configured()) { e.preventDefault(); $("#addTitle")?.focus(); }
   if (e.key === "/" && !$("#filters").classList.contains("hidden")) { e.preventDefault(); $("#q").focus(); $("#q").select(); }
@@ -1573,7 +1688,6 @@ addEventListener("online", () => { flush(); tdFlush(); refresh(); });
 addEventListener("beforeunload", (e) => { commitText(); tdCommitEdit(); if (state.pending.length || td.pending.length) e.preventDefault(); });
 setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
 // the phone's column tabs stick just under the header
-const setVar = (k, v) => document.documentElement.style.setProperty(k, v);
 new ResizeObserver(() => setVar("--hdr-h", $("header").offsetHeight + "px")).observe($("header"));
 
 render();
