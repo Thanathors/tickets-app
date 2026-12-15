@@ -15,6 +15,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@700&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
+  /* Pixelify Sans' own c and C are an o with a thin slit; this file has just those two letters with a wider opening
+     (made by fonts/make_c.py, under the font's license in fonts/OFL.txt). Every other letter comes from Pixelify Sans. */
+  @font-face { font-family: "Pixel Open C"; src: url(fonts/pixel-open-c.woff2) format("woff2"); font-weight: 700;
+    font-display: swap; unicode-range: U+0043, U+0063; }
   /* Slate-and-gold inventory look, shared with the BestProjectEver devlog. */
   :root {
     --bg: #eef1f4; --surface: #ffffff; --cell: #dfe5ec; --line: #c6cfda; --text: #1c2430; --muted: #5b6778;
@@ -23,7 +27,7 @@
     --hover: var(--cell);
     --task: var(--teal); --bug: var(--red); --epic: var(--accent); --ok: var(--teal); --warn: var(--accent);
     /* the pixel font's kerning pulls letters into each other (c touches o): every use of it turns kerning off */
-    --display: "Pixelify Sans", "Courier New", monospace;
+    --display: "Pixel Open C", "Pixelify Sans", "Courier New", monospace;
     --body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
     --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
     color-scheme: light;

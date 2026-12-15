@@ -38,7 +38,7 @@ class H(BaseHTTPRequestHandler):
         if f is None:
             name = {"/": "index.html"}.get(p, p.lstrip("/"))
             fp = HERE / name
-            types = {".html": "text/html", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".js": "text/javascript"}
+            types = {".html": "text/html", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".js": "text/javascript", ".woff2": "font/woff2"}
             # (not sw.js: the API here is on the same origin, which the real service worker would cache)
             if fp.is_file() and fp.suffix in types and fp.name != "sw.js":
                 ct = types[fp.suffix]
