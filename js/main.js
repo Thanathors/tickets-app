@@ -47,9 +47,12 @@ document.addEventListener("keydown", (e) => {
   if ((e.key === "Enter" || e.key === " ") && e.target.matches?.("#main .card")) { e.preventDefault(); e.target.click(); return; }
   if (e.key === "Escape" && $("#modalRoot").innerHTML) { state.openId != null ? closeModal() : ($("#modalRoot").innerHTML = ""); return; }
   if (e.key === "Escape" && state.selecting) { e.preventDefault(); stopSelect(); return; }
-  // Ctrl/Cmd+Z undoes the last ticket change (text boxes keep their own undo)
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z" && !e.target.closest?.("input, textarea")
-      && !SECTIONS.includes(state.view) && undoStack.length && !state.drag) { e.preventDefault(); undo(); return; }
+  // Ctrl/Cmd+Z undoes the last change in this section: tickets or To Do (text boxes keep their own undo)
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z"
+      && !e.target.matches?.("textarea, input:not([type=checkbox], [type=radio])") && !state.drag) {
+    const [stack, run] = state.view === "todo" ? [tdUndoStack, tdUndo] : !SECTIONS.includes(state.view) ? [undoStack, undo] : [[]];
+    if (stack.length) { e.preventDefault(); run(); return; }
+  }
   if (e.target.closest?.("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "n" && state.view === "board" && configured()) { e.preventDefault(); $("#addTitle")?.focus(); }
   if (e.key === "/" && !$("#filters").classList.contains("hidden")) { e.preventDefault(); $("#q").focus(); $("#q").select(); }

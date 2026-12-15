@@ -70,7 +70,7 @@ new ResizeObserver(() => {
 
 // one batch, one commit message, one undo step
 function bulk(ops, label) {
-  if (!ops.length) { showToast("Nothing to change", false); return; }
+  if (!ops.length) { showToast("Nothing to change"); return; }
   runOps(ops.map((o, i) => ({ op: o, message: i ? "" : label })), label);
 }
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;

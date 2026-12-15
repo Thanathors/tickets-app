@@ -1,4 +1,4 @@
-// Undo for ticket changes: inverse ops through the normal queue, the toast, Ctrl/Cmd+Z.
+// Undo for ticket changes (inverse ops through the normal queue) and the undo toast (To Do's undo is in todo.js).
 // Loaded by index.html as a plain script: all the files share one global scope and run in the order listed there.
 
 // ============ undo ============
@@ -22,7 +22,7 @@ function recordUndo(label, before) {
   if (!changes.length) return;
   undoStack.push({ label, changes });
   if (undoStack.length > 50) undoStack.shift();
-  showToast(label, true);
+  showToast(label, undo);
 }
 
 function undo() {
@@ -64,7 +64,7 @@ function undo() {
   if (state.openId != null && u.changes.some((c) => c.id === state.openId)) $("#modalRoot").innerHTML = "";
   if (n) tk.save();
   const back = gone.filter((c) => c.before.type !== "epic" || gone.length === 1).map((c) => `#${newId[c.id]}`);
-  showToast(`Undone: ${u.label}${back.length && back.length <= 3 ? ` — back as ${back.join(", ")}` : ""}`, false);
+  showToast(`Undone: ${u.label}${back.length && back.length <= 3 ? ` — back as ${back.join(", ")}` : ""}`);
 }
 
 // a save that had to replay on top of another device's gives new tickets new ids
@@ -76,9 +76,11 @@ function remapUndo(map) {
   }
 }
 
-let toastTimer = null;
-function showToast(text, canUndo) {
-  const el = $("#toast");
+// `onUndo`: what the toast's Undo button runs (none: just a message)
+let toastTimer = null, toastUndo = null;
+function showToast(text, onUndo = null) {
+  const el = $("#toast"), canUndo = !!onUndo;
+  toastUndo = onUndo;
   el.innerHTML = `<span class="msg">${esc(text)}</span>
     ${canUndo ? `<button type="button" class="primary" data-undo title="Undo (Ctrl+Z)">Undo</button>` : ""}
     <button type="button" id="toastX" aria-label="Dismiss">✕</button>`;
@@ -89,7 +91,7 @@ function showToast(text, canUndo) {
 }
 function hideToast() { clearTimeout(toastTimer); $("#toast").classList.add("hidden"); setVar("--toast-h", "0px"); }
 $("#toast").addEventListener("click", (e) => {
-  if (e.target.closest("[data-undo]")) undo();
+  if (e.target.closest("[data-undo]")) toastUndo?.();
   else if (e.target.closest("#toastX")) hideToast();
 });
 // keep the toast while the pointer or focus is on it

@@ -17,20 +17,92 @@ const td = Object.assign(syncedFile({
 }), { editing: null, renaming: null, folded: new Set(JSON.parse(localStorage.getItem("todo.folded") || "[]")) });
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
+// ops: add {item, before?}, set {id, patch}, del {ids}, addCat {cat, before?}, renameCat {id, name}, delCat {id, keepItems?}
+// `before`: put it back in front of that id (undo restores the old order); `keepItems`: its items move to No category
 function tdApply(d, o) {
-  const item = (id) => d.items.find((x) => x.id === id);
+  const item = (id) => d.items.find((x) => x.id === id), hasCat = (id) => d.categories.some((c) => c.id === id);
+  const insert = (list, x) => { const i = list.findIndex((y) => y.id === o.before); i < 0 ? list.push(x) : list.splice(i, 0, x); };
   switch (o.kind) {
-    case "add": if (!item(o.item.id)) d.items.push({ ...o.item, cat: d.categories.some((c) => c.id === o.item.cat) ? o.item.cat : null }); break;
+    case "add": if (!item(o.item.id)) insert(d.items, { ...o.item, cat: hasCat(o.item.cat) ? o.item.cat : null }); break;
     case "set": { const x = item(o.id); if (!x) break;
       if ("done" in o.patch && o.patch.done !== x.done) x.doneAt = o.patch.done ? o.at : null;
-      Object.assign(x, o.patch); break; }
+      Object.assign(x, o.patch);
+      if (x.cat != null && !hasCat(x.cat)) x.cat = null;  // its category was deleted (on another device)
+      break; }
     case "del": d.items = d.items.filter((x) => !o.ids.includes(x.id)); break;
-    case "addCat": if (!d.categories.some((c) => c.id === o.cat.id)) d.categories.push(o.cat); break;
+    case "addCat": if (!hasCat(o.cat.id)) insert(d.categories, o.cat); break;
     case "renameCat": { const c = d.categories.find((c) => c.id === o.id); if (c) c.name = o.name; break; }
-    case "delCat": d.categories = d.categories.filter((c) => c.id !== o.id); d.items = d.items.filter((x) => x.cat !== o.id); break;
+    case "delCat": d.categories = d.categories.filter((c) => c.id !== o.id);
+      if (o.keepItems) d.items.forEach((x) => { if (x.cat === o.id) x.cat = null; });
+      else d.items = d.items.filter((x) => x.cat !== o.id);
+      break;
   }
 }
-const tdOp = (o, message) => td.change(o, "To Do: " + message);
+// every To Do change goes through here, so it can be undone
+function tdOp(o, message) {
+  const before = tdSnap();
+  td.change(o, "To Do: " + message);
+  tdRecordUndo(message, before);
+}
+
+// ---- undo (same idea as the tickets' undo: inverse ops through the queue, so it syncs and works offline) ----
+// Ids are kept, so an undone delete brings back the very same item or category, in its old place.
+// Only what the change touched is put back: edits made since on another device stay.
+const TD_FIELDS = ["text", "done", "cat"];
+const tdUndoStack = [];
+const tdSnap = () => ({ cats: td.data.categories.map((c) => ({ ...c })), items: td.data.items.map((x) => ({ ...x })) });
+const tdDiff = (b, a) => TD_FIELDS.some((f) => (b[f] ?? null) !== (a[f] ?? null));
+
+function tdRecordUndo(label, before) {
+  const after = tdSnap(), changes = [];
+  const pair = (bs, as, kind, changed) => {
+    const am = new Map(as.map((x) => [x.id, x])), bm = new Map(bs.map((x) => [x.id, x]));
+    bs.forEach((b, i) => { const a = am.get(b.id);
+      if (!a || changed(b, a)) changes.push({ kind, id: b.id, before: b, after: a ?? null, next: bs.slice(i + 1).map((x) => x.id) }); });
+    as.forEach((a) => { if (!bm.has(a.id)) changes.push({ kind, id: a.id, before: null, after: a }); });
+  };
+  pair(before.cats, after.cats, "cat", (b, a) => b.name !== a.name);
+  pair(before.items, after.items, "item", tdDiff);
+  if (!changes.length) return;
+  tdUndoStack.push({ label, changes });
+  if (tdUndoStack.length > 50) tdUndoStack.shift();
+  showToast(label, tdUndo);
+}
+
+function tdUndo() {
+  const u = tdUndoStack.pop();
+  if (!u || !td.data) return;
+  let n = 0;
+  const push = (o) => td.add(o, n++ ? "" : `To Do: Undo: ${u.label}`);
+  const cat = (id) => td.data.categories.find((c) => c.id === id), item = (id) => td.data.items.find((x) => x.id === id);
+  const of = (kind) => u.changes.filter((c) => c.kind === kind);
+  // in front of the first of its old neighbours that is there now (restored last-to-first, so restored ones count)
+  const before = (c, list) => c.next.find((id) => list.some((x) => x.id === id));
+  // 1. categories it deleted come back first, so their items can return to them
+  for (const c of of("cat").filter((c) => !c.after && !cat(c.id)).reverse())
+    push({ kind: "addCat", cat: { ...c.before }, before: before(c, td.data.categories) });
+  // 2. items it deleted come back where they were; items it added go
+  for (const c of of("item").filter((c) => !c.after && !item(c.id)).reverse())
+    push({ kind: "add", item: { ...c.before }, before: before(c, td.data.items) });
+  const made = of("item").filter((c) => !c.before && item(c.id)).map((c) => c.id);
+  if (made.length) push({ kind: "del", ids: made });
+  // 3. items it changed get their old text, tick (and when it was ticked) and category
+  for (const c of of("item").filter((c) => c.before && c.after && item(c.id))) {
+    const cur = item(c.id), patch = {};
+    for (const f of TD_FIELDS) if ((c.before[f] ?? null) !== (c.after[f] ?? null)) patch[f] = c.before[f] ?? null;
+    if ("done" in patch) patch.doneAt = c.before.doneAt ?? null;
+    if ("cat" in patch && patch.cat != null && !cat(patch.cat)) patch.cat = null;
+    if (Object.keys(patch).some((f) => (cur[f] ?? null) !== patch[f])) push({ kind: "set", id: c.id, patch });
+  }
+  // 4. category names back; categories it added go (anything put in them since moves to No category)
+  for (const c of of("cat").filter((c) => c.before && c.after && cat(c.id)))
+    if (cat(c.id).name !== c.before.name) push({ kind: "renameCat", id: c.id, name: c.before.name });
+  for (const c of of("cat").filter((c) => !c.before && cat(c.id))) push({ kind: "delCat", id: c.id, keepItems: true });
+  if (td.editing && !item(td.editing)) td.editing = null;
+  if (td.renaming && !cat(td.renaming)) td.renaming = null;
+  if (n) td.save();
+  showToast(`Undone: ${u.label}`);
+}
 
 const tdCatOptions = (sel) => `<option value="">No category</option>` +
   td.data.categories.map((c) => `<option value="${esc(c.id)}" ${sel === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("");
