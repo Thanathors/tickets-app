@@ -16,7 +16,6 @@ function render() {
 function renderMain() {
   setSync();
   const section = SECTIONS.includes(state.view) ? state.view : "tickets";
-  $("#where").textContent = SECTION_NAME[section];
   $("#homeBtn").classList.toggle("on", section === "home");
   document.title = section === "home" ? "David's" : `${SECTION_NAME[section]} · David's`;
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === state.view));
@@ -77,7 +76,7 @@ function renderBoard(main) {
       <select id="addEpic" title="Epic for the new ticket"><option value="">No epic</option>${epics().map((e) =>
         `<option value="${e.id}">${esc(e.title)}</option>`).join("")}</select>
       <select id="addPrio" title="Priority for the new ticket (1 = highest)">${prioOptions(null, "No prio")}</select>
-      <input type="text" id="addTitle" placeholder="Add a ticket…" title="Shortcut: N" autocomplete="off" enterkeyhint="done">
+      <input type="text" id="addTitle" placeholder="Add a ticket…" autocomplete="off" enterkeyhint="done">
       <button class="primary" id="addBtn">Add</button>
     </form>
     <div class="tabs seg">${cols.map((c) => `<button data-col="${c.s}" class="${state.mobileCol === c.s ? "on" : ""}">${c.label} <span class="n">${c.items.length}</span></button>`).join("")}</div>

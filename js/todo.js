@@ -151,7 +151,7 @@ function renderTodo(main) {
       <div class="dl-stats"><span><b>${open}</b>left</span><span><b>${done}</b>done</span></div></div>
     <form class="add" id="tdAdd">
       <select id="tdCat" title="Category for the new item">${tdCatOptions(categories.some((c) => c.id === addCat) ? addCat : null)}</select>
-      <input type="text" id="tdText" placeholder="Add something to do…" title="Shortcut: N" autocomplete="off" enterkeyhint="done">
+      <input type="text" id="tdText" placeholder="Add something to do…" autocomplete="off" enterkeyhint="done">
       <button class="primary" id="addBtn">Add</button>
     </form>
     ${groups.length ? `<div class="td-grid">${groups.map(group).join("")}</div>`

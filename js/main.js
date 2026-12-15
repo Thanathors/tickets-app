@@ -48,11 +48,7 @@ document.addEventListener("keydown", (e) => {
     if (stack.length) { e.preventDefault(); run(); return; }
   }
   if (e.target.closest?.("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === "n" && state.view === "board" && configured()) { e.preventDefault(); $("#addTitle")?.focus(); }
-  if (e.key === "/" && !$("#filters").classList.contains("hidden")) { e.preventDefault(); $("#q").focus(); $("#q").select(); }
   if (e.key === "Escape" && state.q && !$("#filters").classList.contains("hidden")) { $("#q").value = ""; setFilter("q", ""); }
-  if (e.key === "n" && state.view === "todo" && configured()) { e.preventDefault(); $("#tdText")?.focus(); }
-  if (e.key === "h" && !$("#modalRoot").innerHTML) { e.preventDefault(); goSection("home"); }
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 addEventListener("online", () => { syncedFiles.forEach((f) => f.flush()); refresh(); });

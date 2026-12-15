@@ -407,9 +407,9 @@
 </head>
 <body>
 <header>
-  <button id="homeBtn" title="Home (H)" aria-label="Home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+  <h1>David's</h1>
+  <button id="homeBtn" title="Home" aria-label="Home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button>
-  <h1 id="where">David's</h1>
   <nav id="dlNav" class="hidden" aria-label="Devlog pages">
     <button data-dlpage="days" class="on">Days</button>
     <button data-dlpage="budget">Budget</button>
@@ -428,8 +428,8 @@
 
 <!-- outside #main so a sync re-render never touches what is being typed -->
 <div id="filters" class="filters hidden" role="search">
-  <div class="q"><input type="search" id="q" placeholder="Search tickets…" aria-label="Search title, description or #id (shortcut: /)"
-    title="Shortcut: /  ·  Esc clears" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+  <div class="q"><input type="search" id="q" placeholder="Search tickets…" aria-label="Search title, description or #id"
+    title="Esc clears" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
     <button type="button" id="qClear" class="hidden" aria-label="Clear search">✕</button></div>
   <button type="button" id="fToggle" aria-expanded="false" aria-controls="fOpts">Filters <span class="n hidden" id="fN"></span></button>
   <div class="fopts" id="fOpts">
