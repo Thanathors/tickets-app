@@ -18,6 +18,10 @@ $("#dlNav").onclick = (e) => {
   const b = e.target.closest("[data-dlpage]"); if (!b) return;
   dl.page = b.dataset.dlpage; localStorage.setItem("devlog.page", dl.page); render();
 };
+$("#ntNav").onclick = (e) => {
+  const b = e.target.closest("[data-ntpage]"); if (!b) return;
+  nt.archive = b.dataset.ntpage === "archive"; localStorage.setItem("notes.page", b.dataset.ntpage); render();
+};
 $("#epicFilter").onchange = (e) => setFilter("epic", e.target.value);
 $("#q").addEventListener("input", (e) => setFilter("q", e.target.value));
 $("#q").addEventListener("keydown", (e) => {
@@ -44,7 +48,7 @@ document.addEventListener("keydown", (e) => {
   // Ctrl/Cmd+Z undoes the last change in this section: tickets or To Do (text boxes keep their own undo)
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z"
       && !e.target.matches?.("textarea, input:not([type=checkbox], [type=radio])") && !state.drag) {
-    const [stack, run] = state.view === "todo" ? [tdUndoStack, tdUndo] : !SECTIONS.includes(state.view) ? [undoStack, undo] : [[]];
+    const [stack, run] = state.view === "todo" ? [tdUndoStack, tdUndo] : state.view === "notes" ? [ntUndoStack, ntUndo] : !SECTIONS.includes(state.view) ? [undoStack, undo] : [[]];
     if (stack.length) { e.preventDefault(); run(); return; }
   }
   if (e.target.closest?.("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -52,7 +56,7 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 addEventListener("online", () => { syncedFiles.forEach((f) => f.flush()); refresh(); });
-addEventListener("beforeunload", (e) => { commitText(); tdCommitEdit(); if (syncedFiles.some((f) => f.pending.length)) e.preventDefault(); });
+addEventListener("beforeunload", (e) => { commitText(); tdCommitEdit(); ntCommit(); if ($("#nNew")?.classList.contains("open")) ntSaveNew(); if (syncedFiles.some((f) => f.pending.length)) e.preventDefault(); });
 setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
 // the phone's column tabs stick just under the header
 new ResizeObserver(() => setVar("--hdr-h", $("header").offsetHeight + "px")).observe($("header"));

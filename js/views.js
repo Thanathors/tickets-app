@@ -21,6 +21,8 @@ function renderMain() {
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === state.view));
   $("#nav").classList.toggle("hidden", section !== "tickets");
   $("#dlNav").classList.toggle("hidden", section !== "devlog");
+  $("#ntNav").classList.toggle("hidden", section !== "notes");
+  document.querySelectorAll("#ntNav button").forEach((b) => b.classList.toggle("on", (b.dataset.ntpage === "archive") === nt.archive));
   document.querySelectorAll("#dlNav button").forEach((b) => b.classList.toggle("on", b.dataset.dlpage === dl.page));
   const main = $("#main");
   if (section === "home") { $("#epicFilter").classList.add("hidden"); renderHome(main); return; }
@@ -32,6 +34,7 @@ function renderMain() {
     return;
   }
   if (section === "todo") { $("#epicFilter").classList.add("hidden"); renderTodo(main); return; }
+  if (section === "notes") { $("#epicFilter").classList.add("hidden"); renderNotes(main); return; }
   if (!tk.data) { main.innerHTML = `<div class="empty">Loading…</div>`; return; }
 
   // epic filter

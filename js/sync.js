@@ -63,7 +63,7 @@ const tk = syncedFile({
 
 // what this device is showing (the tickets themselves are in tk.data)
 const state = {
-  view: localStorage.getItem("tickets.view") || "board", ticketView: localStorage.getItem("tickets.ticketView") || "board",
+  view: localStorage.getItem("tickets.view") || "home", ticketView: localStorage.getItem("tickets.ticketView") || "board",
   epic: localStorage.getItem("tickets.epic") || "all", mobileCol: "todo",
   openId: null, drag: null,
   // search + filters on the board and archive (kept on this device, like the epic filter)
@@ -89,6 +89,7 @@ function runOps(list, label = list[0]?.message, undoable = true) {
 function refresh() {
   if (state.view === "devlog" || state.view === "home") dlRefresh();
   if (state.view === "todo" || state.view === "home") td.refresh();
+  if (state.view === "notes" || state.view === "home") nt.refresh();
   return tk.refresh();
 }
 

@@ -70,7 +70,7 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     if len(sys.argv) > 1:
         FILES["tickets.json"] = Path(sys.argv[1]).read_bytes()
-        for name in ("devlog.json", "todo.json"):
+        for name in ("devlog.json", "todo.json", "notes.json"):
             f = Path(sys.argv[1]).with_name(name)
             if f.is_file(): FILES[name] = f.read_bytes()
         for f in Path(sys.argv[1]).with_name("apps").glob("*"):
