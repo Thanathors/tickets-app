@@ -137,6 +137,21 @@
   .empty { color: var(--muted); font-size: 13px; padding: 8px 4px; }
   .seg.tabs { display: none; }
 
+  /* search + filters */
+  .filters { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; }
+  .filters .q { position: relative; flex: 1 1 220px; max-width: 360px; display: flex; }
+  .filters .q input { width: 100%; padding-right: 32px; -webkit-appearance: none; appearance: none; }
+  .filters .q input::-webkit-search-cancel-button { display: none; }
+  .filters .q button { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); padding: 3px 9px; color: var(--muted); }
+  .fopts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .filters select.on { border-color: var(--accent); color: var(--accent); }
+  #fToggle { display: none; align-items: center; gap: 6px; border-color: var(--line); background: var(--surface); padding: 7px 10px; }
+  #fToggle .n { min-width: 18px; height: 18px; font-size: 11px; border-radius: 4px; background: var(--accent); color: var(--accent-ink);
+    display: inline-flex; align-items: center; justify-content: center; }
+  .fmeta { display: flex; gap: 6px; align-items: center; }
+  .fcount { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+  #fReset, .empty [data-freset] { border-color: var(--line); background: var(--surface); }
+
   /* epics + archive lists */
   .list { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
   .list:has(> .empty:only-child) { background: none; border-style: dashed; }
@@ -314,6 +329,7 @@
     .seg.tabs { display: flex; margin-bottom: 10px; position: sticky; top: var(--hdr-h, 0px); z-index: 4; }
     /* while dragging every lane shows, so a card can go to an epic that has nothing in this column */
     body.dragging .lane.mhide { display: flex; }
+    .board .col.show.mhide { display: none; } body.dragging .board .col.show.mhide { display: block; }
     .add { flex-wrap: wrap; }
     .add input, .add #addBtn { order: -1; }
     .add input { flex-basis: calc(100% - 70px); }
@@ -321,6 +337,12 @@
     .tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 4px; white-space: nowrap; }
     .tabs .n { min-width: 20px; height: 20px; font-size: 11px; }
     .board .col { display: none; } .board .col.show { display: block; }
+    .filters .q { max-width: none; flex-basis: 0; }
+    #fToggle { display: inline-flex; }
+    .fopts { display: none; flex-basis: 100%; }
+    .filters.open .fopts { display: flex; }
+    .fopts select { flex: 1; min-width: 0; }
+    .fmeta { flex-basis: 100%; justify-content: space-between; }
     .colhead, .lane.mhide { display: none; }
     .bar { width: 60px; }
     .list .row { flex-wrap: wrap; }
@@ -354,6 +376,18 @@
   <button id="settingsBtn" title="Settings">⚙</button>
 </header>
 
+<!-- outside #main so a sync re-render never touches what is being typed -->
+<div id="filters" class="filters hidden" role="search">
+  <div class="q"><input type="search" id="q" placeholder="Search tickets…" aria-label="Search title, description or #id (shortcut: /)"
+    title="Shortcut: /  ·  Esc clears" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+    <button type="button" id="qClear" class="hidden" aria-label="Clear search">✕</button></div>
+  <button type="button" id="fToggle" aria-expanded="false" aria-controls="fOpts">Filters <span class="n hidden" id="fN"></span></button>
+  <div class="fopts" id="fOpts">
+    <select id="fType" aria-label="Filter by type"><option value="all">All types</option><option value="task">Tasks</option><option value="bug">Bugs</option></select>
+    <select id="fPrio" aria-label="Filter by priority"><option value="any">Any priority</option><option value="none">No priority</option></select>
+  </div>
+  <div class="fmeta hidden"><span class="fcount" id="fCount" aria-live="polite"></span><button type="button" id="fReset">Reset filters</button></div>
+</div>
 <main id="main"></main>
 <div id="modalRoot"></div>
 
@@ -474,7 +508,12 @@ const state = {
   view: localStorage.getItem("tickets.view") || "board", ticketView: localStorage.getItem("tickets.ticketView") || "board",
   epic: localStorage.getItem("tickets.epic") || "all", mobileCol: "todo",
   openId: null, drag: null,
+  // search + filters on the board and archive (kept on this device, like the epic filter)
+  q: localStorage.getItem("tickets.q") || "", fType: localStorage.getItem("tickets.fType") || "all",
+  fPrio: localStorage.getItem("tickets.fPrio") || "any", filtersOpen: false, count: null,
 };
+if (!["all", "task", "bug"].includes(state.fType)) state.fType = "all";
+if (!["any", "none", ...PRIORITIES.map(String)].includes(state.fPrio)) state.fPrio = "any";
 
 function cache() {
   localStorage.setItem("tickets.cache", JSON.stringify(state.data));
@@ -556,10 +595,74 @@ function createTicket(fields) {
 }
 const update = (id, patch, what) => op({ kind: "update", id, patch }, `#${id} ${what}`);
 
+// ============ search + filters ============
+// Every word must match: "12" or "#12" finds ticket 12 ("12" also finds it in the text), anything else
+// is looked up in the title and description, ignoring case.
+function matchesFilters(t) {
+  if (state.fType !== "all" && t.type !== state.fType) return false;
+  if (state.fPrio === "none" ? t.priority != null : state.fPrio !== "any" && t.priority !== +state.fPrio) return false;
+  const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const text = `${t.title}\n${t.description || ""}`.toLowerCase();
+  return words.every((w) => {
+    const m = /^(#?)(\d+)$/.exec(w);
+    if (m && t.id === +m[2]) return true;
+    return !(m && m[1]) && text.includes(w);
+  });
+}
+// filters that apply to the current view (the epic filter is the board's only)
+const filterCount = () => (state.q.trim() ? 1 : 0) + (state.fType !== "all") + (state.fPrio !== "any") +
+  (state.view === "board" && state.epic !== "all");
+function setFilter(k, v) {
+  state[k] = v;
+  localStorage.setItem({ q: "tickets.q", fType: "tickets.fType", fPrio: "tickets.fPrio", epic: "tickets.epic" }[k], v);
+  render();
+}
+function resetFilters() {
+  Object.assign(state, { q: "", fType: "all", fPrio: "any" });
+  if (state.view === "board") state.epic = "all";
+  ["tickets.q", "tickets.fType", "tickets.fPrio"].forEach((k) => localStorage.removeItem(k));
+  localStorage.setItem("tickets.epic", state.epic);
+  render();
+}
+const noMatchHtml = (what) => `<div class="empty lane-empty">No ${what} match the search or filters.
+  <button type="button" data-freset>Reset filters</button></div>`;
+
+// the filter bar lives outside #main; this brings it in line with the state after each render
+function renderFilters() {
+  const show = configured() && !!state.data && (state.view === "board" || state.view === "archive");
+  const bar = $("#filters");
+  bar.classList.toggle("hidden", !show);
+  if (!show) return;
+  const q = $("#q");
+  if (document.activeElement !== q && q.value !== state.q) q.value = state.q;
+  q.placeholder = state.view === "archive" ? "Search the archive…" : "Search tickets…";
+  $("#qClear").classList.toggle("hidden", !state.q);
+  if ($("#fPrio").options.length < 3) $("#fPrio").insertAdjacentHTML("beforeend", PRIORITIES.map((p) => `<option value="${p}">P${p}</option>`).join(""));
+  $("#fType").value = state.fType; $("#fPrio").value = state.fPrio;
+  $("#fType").classList.toggle("on", state.fType !== "all");
+  $("#fPrio").classList.toggle("on", state.fPrio !== "any");
+  const n = (state.fType !== "all") + (state.fPrio !== "any");
+  $("#fN").textContent = n; $("#fN").classList.toggle("hidden", !n);
+  bar.classList.toggle("open", state.filtersOpen);
+  $("#fToggle").setAttribute("aria-expanded", state.filtersOpen);
+  const active = filterCount() > 0, c = state.count;
+  $("#fCount").textContent = active && c ? `${c.n} of ${c.total} ${state.view === "archive" ? "archived" : "tickets"}` : "";
+  $(".fmeta", bar).classList.toggle("hidden", !active);
+}
+
 // ============ rendering ============
 function render() {
   // a sync or save mid-drag waits: re-rendering would pull the card out from under the pointer
   if (state.drag) return;
+  // keep keyboard focus on the same card
+  const focused = document.activeElement?.closest?.("#main .card")?.dataset.id;
+  renderMain();
+  renderFilters();
+  if (focused && document.activeElement === document.body) $(`#main .card[data-id="${focused}"]`)?.focus({ preventScroll: true });
+}
+
+function renderMain() {
   setSync();
   const section = SECTIONS.includes(state.view) ? state.view : "tickets";
   document.querySelectorAll("#section button").forEach((b) => b.classList.toggle("on", b.dataset.section === section));
@@ -594,8 +697,12 @@ function render() {
 }
 
 function renderBoard(main) {
-  const visible = tickets().filter((t) => !t.archived && t.type !== "epic" &&
-    (state.epic === "all" || (state.epic === "none" ? t.epic == null : String(t.epic) === state.epic)));
+  const all = tickets().filter((t) => !t.archived && t.type !== "epic");
+  const inEpic = all.filter((t) => state.epic === "all" || (state.epic === "none" ? t.epic == null : String(t.epic) === state.epic));
+  const visible = inEpic.filter(matchesFilters);
+  state.count = { n: visible.length, total: all.length };
+  // keep a half-typed ticket (and the focus) when a sync re-renders the board
+  const keep = $("#addTitle") ? { title: $("#addTitle").value, prio: $("#addPrio").value, focus: document.activeElement?.id } : null;
   const cols = STATUSES.map(([s, label]) => {
     let items = visible.filter((t) => t.status === s);
     items = s === "resolved" ? items.sort((a, b) => b.updated.localeCompare(a.updated)) : items.sort(byPriority);
@@ -606,8 +713,9 @@ function renderBoard(main) {
     .map((l) => ({ ...l, cols: cols.map((c) => c.items.filter((t) => (t.epic ?? null) === l.epic)) }))
     .filter((l) => l.cols.some((items) => items.length));
   const showLanes = state.epic === "all";
-  const cell = (c, items, epic) => `
-      <section class="col ${state.mobileCol === c.s ? "show" : ""}" data-status="${c.s}" data-epic="${epic ?? ""}">
+  const mi = STATUSES.findIndex(([s]) => s === state.mobileCol);
+  const cell = (c, items, epic, laneHidden) => `
+      <section class="col ${state.mobileCol === c.s ? "show" : ""} ${laneHidden ? "mhide" : ""}" data-status="${c.s}" data-epic="${epic ?? ""}">
         ${items.map(cardHtml).join("")}</section>`;
   main.innerHTML = `
     <form class="add" id="addForm">
@@ -622,14 +730,18 @@ function renderBoard(main) {
     <div class="board">${cols.map((c) => `
       <h2 class="colhead" data-s="${c.s}">${c.label} <span class="n">${c.items.length}</span>
         ${c.s === "resolved" && c.items.length ? `<button data-archive-resolved title="Move all resolved tickets to the archive">Archive all</button>` : ""}</h2>`).join("")}
-      ${!visible.length ? `<div class="empty lane-empty">Nothing here</div>` : showLanes ? lanes.map((l) => `
-      <div class="lane ${l.cols[STATUSES.findIndex(([s]) => s === state.mobileCol)].length ? "" : "mhide"}"
+      ${!visible.length ? inEpic.length ? noMatchHtml("tickets") : `<div class="empty lane-empty">Nothing here</div>` : showLanes ? lanes.map((l) => `
+      <div class="lane ${l.cols[mi].length ? "" : "mhide"}"
         ${l.epic != null ? `data-open="${l.epic}" title="Open epic"` : ""}>${esc(l.title)}
         <span class="n">${l.cols.reduce((n, items) => n + items.length, 0)}</span></div>
-      ${cols.map((c, i) => cell(c, l.cols[i], l.epic)).join("")}`).join("")
+      ${cols.map((c, i) => cell(c, l.cols[i], l.epic, !l.cols[mi].length)).join("")}`).join("")
       : cols.map((c) => cell(c, c.items, /^\d+$/.test(state.epic) ? +state.epic : null)).join("")}
     </div>`;
 
+  if (keep) {
+    $("#addTitle").value = keep.title; $("#addPrio").value = keep.prio;
+    if (/^add(Title|Type|Epic|Prio|Btn)$/.test(keep.focus || "")) $("#" + keep.focus).focus();
+  }
   $("#addType").value = localStorage.getItem("tickets.addType") || "task";
   $("#addType").onchange = (e) => localStorage.setItem("tickets.addType", e.target.value);
   // the epic picker follows the board filter, and keeps a manual choice until the filter changes
@@ -644,6 +756,7 @@ function renderBoard(main) {
     const epic = addEpic.value ? +addEpic.value : null;
     const status = innerWidth <= 720 ? state.mobileCol : "todo";
     const priority = $("#addPrio").value ? +$("#addPrio").value : null;
+    $("#addTitle").value = ""; $("#addPrio").value = "";
     createTicket({ type: $("#addType").value, title, epic, status, priority });
     $("#addTitle").focus();
   };
@@ -800,14 +913,17 @@ function renderEpics(main) {
 }
 
 function renderArchive(main) {
-  const list = tickets().filter((t) => t.archived).sort((a, b) => b.updated.localeCompare(a.updated));
+  const all = tickets().filter((t) => t.archived);
+  const list = all.filter(matchesFilters).sort((a, b) => b.updated.localeCompare(a.updated));
+  state.count = { n: list.length, total: all.length };
   main.innerHTML = `<div class="list">${list.map((t) => {
     const e = t.epic != null ? byId(t.epic) : null;
     return `<div class="row" data-open="${t.id}">${mark(t.type)}
       <div class="t"><div>${esc(t.title)}</div><div class="sub">#${t.id} · ${STATUS_LABEL[t.status]}${e ? " · " + esc(e.title) : ""}</div></div>
       <button data-restore="${t.id}">Restore</button>
       <button class="danger" data-delete="${t.id}">Delete</button></div>`;
-  }).join("") || `<div class="empty">The archive is empty. Archived tickets end up here, where you can restore or delete them.</div>`}</div>`;
+  }).join("") || (all.length ? noMatchHtml("archived tickets")
+    : `<div class="empty">The archive is empty. Archived tickets end up here, where you can restore or delete them.</div>`)}</div>`;
   main.querySelectorAll("[data-restore]").forEach((b) => b.onclick = (ev) => {
     ev.stopPropagation(); const id = +b.dataset.restore;
     op({ kind: "archive", ids: [id], value: false }, `Restore #${id}`);
@@ -1424,7 +1540,18 @@ $("#dlNav").onclick = (e) => {
   const b = e.target.closest("[data-dlpage]"); if (!b) return;
   dl.page = b.dataset.dlpage; localStorage.setItem("devlog.page", dl.page); render();
 };
-$("#epicFilter").onchange = (e) => { state.epic = e.target.value; localStorage.setItem("tickets.epic", state.epic); render(); };
+$("#epicFilter").onchange = (e) => setFilter("epic", e.target.value);
+$("#q").addEventListener("input", (e) => setFilter("q", e.target.value));
+$("#q").addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (e.target.value) { e.target.value = ""; setFilter("q", ""); } else e.target.blur(); }
+  if (e.key === "Enter") e.target.blur();  // closes the phone keyboard
+});
+$("#qClear").onclick = () => { $("#q").value = ""; setFilter("q", ""); $("#q").focus(); };
+$("#fType").onchange = (e) => setFilter("fType", e.target.value);
+$("#fPrio").onchange = (e) => setFilter("fPrio", e.target.value);
+$("#fToggle").onclick = () => { state.filtersOpen = !state.filtersOpen; renderFilters(); };
+$("#fReset").onclick = resetFilters;
+document.addEventListener("click", (e) => { if (e.target.closest("[data-freset]")) resetFilters(); });
 $("#settingsBtn").onclick = openSettings;
 document.addEventListener("click", (e) => {
   const o = e.target.closest("[data-open]");
@@ -1437,6 +1564,8 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && $("#modalRoot").innerHTML) { state.openId != null ? closeModal() : ($("#modalRoot").innerHTML = ""); return; }
   if (e.target.closest?.("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "n" && state.view === "board" && configured()) { e.preventDefault(); $("#addTitle")?.focus(); }
+  if (e.key === "/" && !$("#filters").classList.contains("hidden")) { e.preventDefault(); $("#q").focus(); $("#q").select(); }
+  if (e.key === "Escape" && state.q && !$("#filters").classList.contains("hidden")) { $("#q").value = ""; setFilter("q", ""); }
   if (e.key === "n" && state.view === "todo" && configured()) { e.preventDefault(); $("#tdText")?.focus(); }
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
