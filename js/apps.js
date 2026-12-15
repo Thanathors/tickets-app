@@ -31,7 +31,7 @@ async function appsRefresh() {
     const changed = JSON.stringify(list) !== JSON.stringify(apps.list);
     apps.list = list; apps.error = null;
     localStorage.setItem("apps.list", JSON.stringify(list));
-    if (changed && (state.view === "home" || state.view === "apps" && !$(".app-frame"))) render();
+    if (changed && state.view === "apps" && !$(".app-frame")) render();
   } catch (e) { apps.error = e.message; if (state.view === "apps" && !apps.list) render(); }
   finally { apps.loading = false; }
 }

@@ -13,7 +13,7 @@ const ntNormal = (d) => ({ version: 1, ...(d || {}), notes: Array.isArray(d?.not
 // notes.json on the shared store (nt.data, nt.change, nt.refresh…), plus what this device is showing
 const nt = Object.assign(syncedFile({
   name: "notes", path: notesPath, apply: ntApply, normal: ntNormal,
-  onChange: () => { if (state.view === "notes" || state.view === "home") render(); },
+  onChange: () => { if (state.view === "notes") render(); },
   onError: () => { if (state.view === "notes" && !nt.data) render(); },
 }), { open: null, archive: localStorage.getItem("notes.page") === "archive", q: "", cols: 0 });
 const ntNote = (id) => nt.data?.notes.find((n) => n.id === id);

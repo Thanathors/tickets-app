@@ -22,7 +22,7 @@ async function dlRefresh() {
     dl.error = null;
     if (r.sha !== dl.sha || !dl.data) {
       dl.data = dlNormal(r.data); dl.sha = r.sha; dlCache();
-      if (state.view === "devlog" || state.view === "home") render();
+      if (state.view === "devlog") render();
     }
   } catch (e) { dl.error = e.message; if (state.view === "devlog" && !dl.data) render(); }
 }

@@ -12,7 +12,7 @@ const tdNormal = (d) => ({ version: 1, ...(d || {}),
 // todo.json on the shared store (td.data, td.change, td.refresh…), plus what this device is showing
 const td = Object.assign(syncedFile({
   name: "todo", path: todoPath, apply: tdApply, normal: tdNormal,
-  onChange: () => { if (state.view === "todo" || state.view === "home") render(); },
+  onChange: () => { if (state.view === "todo") render(); },
   onError: () => { if (state.view === "todo" && !td.data) render(); },
 }), { editing: null, renaming: null, folded: new Set(JSON.parse(localStorage.getItem("todo.folded") || "[]")) });
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

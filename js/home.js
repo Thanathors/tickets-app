@@ -16,39 +16,13 @@ const ICONS = {
 };
 const SECTION_NAME = { home: "David's", todo: "To Do", tickets: "Tickets", notes: "Notes", devlog: "Devlog", apps: "Apps" };
 
-// what each tile says under its name, from what this device already has
-function homeStat(s) {
-  if (s === "todo") {
-    if (!td.data) return "";
-    const left = td.data.items.filter((x) => !x.done).length;
-    return left ? `${left} left to do` : "All done";
-  }
-  if (s === "tickets") {
-    if (!tk.data) return "";
-    const open = tickets().filter((t) => !t.archived && t.type !== "epic");
-    const n = (st) => open.filter((t) => t.status === st).length;
-    return `<span class="nw">${n("in-progress")} in progress</span> · <span class="nw">${n("todo")} to do</span>`;
-  }
-  if (s === "notes") {
-    if (!nt.data) return "";
-    const live = nt.data.notes.filter((n) => !n.archived), pinned = live.filter((n) => n.pinned).length;
-    return live.length ? `<span class="nw">${plural(live.length, "note")}</span>` + (pinned ? ` · <span class="nw">${pinned} pinned</span>` : "") : "No notes yet";
-  }
-  if (s === "devlog") {
-    const days = dl.data?.days || [];
-    return days.length ? `Day ${Math.max(...days.map((d) => d.day || 0))} · ${esc(days.at(-1).title || "")}` : "";
-  }
-  if (s === "apps") return apps.list ? plural(apps.list.length, "app") : "";
-  return "";
-}
-
 function renderHome(main) {
   const tiles = ["todo", "tickets", "notes", "devlog", "apps"];
   main.innerHTML = `<div class="home">
     <div class="home-tiles">${tiles.map((s) => `
       <button class="home-tile" data-go="${s}" data-s="${s}">
         <span class="ic">${ICONS[s]}</span>
-        <span class="tx"><b>${SECTION_NAME[s]}</b><span class="muted">${homeStat(s) || "&nbsp;"}</span></span>
+        <b>${SECTION_NAME[s]}</b>
       </button>`).join("")}</div>
   </div>`;
 }
@@ -59,7 +33,6 @@ function goSection(s) {
   if (s === "todo") td.refresh();
   if (s === "devlog") dlRefresh();
   if (s === "notes") nt.refresh();
-  if (s === "home") { td.refresh(); nt.refresh(); dlRefresh(); appsRefresh(); }
   setView(s === "tickets" ? state.ticketView : s);
 }
 document.addEventListener("click", (e) => { const g = e.target.closest("[data-go]"); if (g) goSection(g.dataset.go); });
