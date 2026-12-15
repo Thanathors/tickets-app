@@ -39,13 +39,14 @@
   html, body { margin: 0; background: var(--bg); color: var(--text);
     font: 14.5px/1.5 var(--body); -webkit-tap-highlight-color: transparent; font-variant-numeric: tabular-nums; }
   html { overflow-x: hidden; }
-  body { padding: 0 max(16px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  /* --bar-h / --toast-h: room kept free at the bottom while the bulk bar or the undo toast is up */
+  body { padding: 0 max(16px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom) + var(--bar-h, 0px) + var(--toast-h, 0px)) max(16px, env(safe-area-inset-left));
     max-width: 1180px; margin: 0 auto; }
   button, input, select, textarea { font: inherit; color: inherit; }
   button { background: none; border: 1px solid transparent; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-weight: 600; font-size: 13px; }
   button:hover { background: var(--cell); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  select, input[type=text], input[type=password], textarea {
+  select, input[type=text], input[type=search], input[type=password], textarea {
     background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 7px 9px; min-width: 0; }
   select { cursor: pointer; }
   select:focus, input:focus, textarea:focus { outline: none; border-color: var(--accent); }
@@ -120,6 +121,16 @@
   .card.in-progress:hover { border-color: var(--accent); }
   .card.resolved:hover { border-color: var(--teal); }
   .card.dragging { opacity: .4; }
+  /* drag & drop: the board scrolls normally, a long-press (touch) or a small move (mouse) picks a card up */
+  .card { -webkit-touch-callout: none; -webkit-user-select: none; }
+  .ghost { position: fixed; left: 0; top: 0; z-index: 40; margin: 0; pointer-events: none; will-change: transform;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .3); border-color: var(--accent); }
+  body.dragging { touch-action: none; user-select: none; -webkit-user-select: none; }
+  body.dragging, body.dragging * { cursor: grabbing !important; }
+  body.dragging .board .col { outline: 1px dashed var(--line); outline-offset: -1px; }
+  body.dragging .board .col.drop { outline: 2px dashed var(--accent); background: var(--accent-soft); }
+  body.dragging .tabs button { border: 1px dashed var(--accent); }
+  .tabs button.drop { background: var(--accent-soft); color: var(--accent); border: 2px solid var(--accent) !important; }
   .card .t { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
   .card .meta { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-top: 3px; display: flex; gap: 6px; align-items: center; }
   .card.resolved .t > div:first-child { color: var(--muted); }
@@ -300,7 +311,9 @@
     .dl-card { padding: 12px; }
     header h1 { display: none; }
     .board { grid-template-columns: minmax(0, 1fr); }
-    .seg.tabs { display: flex; margin-bottom: 10px; }
+    .seg.tabs { display: flex; margin-bottom: 10px; position: sticky; top: var(--hdr-h, 0px); z-index: 4; }
+    /* while dragging every lane shows, so a card can go to an epic that has nothing in this column */
+    body.dragging .lane.mhide { display: flex; }
     .add { flex-wrap: wrap; }
     .add input, .add #addBtn { order: -1; }
     .add input { flex-basis: calc(100% - 70px); }
@@ -460,7 +473,7 @@ const state = {
   pending: [], flushing: false, error: null,
   view: localStorage.getItem("tickets.view") || "board", ticketView: localStorage.getItem("tickets.ticketView") || "board",
   epic: localStorage.getItem("tickets.epic") || "all", mobileCol: "todo",
-  openId: null,
+  openId: null, drag: null,
 };
 
 function cache() {
@@ -545,6 +558,8 @@ const update = (id, patch, what) => op({ kind: "update", id, patch }, `#${id} ${
 
 // ============ rendering ============
 function render() {
+  // a sync or save mid-drag waits: re-rendering would pull the card out from under the pointer
+  if (state.drag) return;
   setSync();
   const section = SECTIONS.includes(state.view) ? state.view : "tickets";
   document.querySelectorAll("#section button").forEach((b) => b.classList.toggle("on", b.dataset.section === section));
@@ -637,34 +652,127 @@ function renderBoard(main) {
     const ids = cols[2].items.map((t) => t.id);
     op({ kind: "archive", ids, value: true }, `Archive ${ids.length} resolved`);
   });
-
-  // drag & drop between columns (desktop)
-  main.querySelectorAll(".card").forEach((c) => {
-    c.ondragstart = (e) => { e.dataTransfer.setData("text/plain", c.dataset.id); c.classList.add("dragging"); };
-    c.ondragend = () => c.classList.remove("dragging");
-  });
-  main.querySelectorAll(".col").forEach((col) => {
-    col.ondragover = (e) => { e.preventDefault(); col.classList.add("drop"); };
-    col.ondragleave = () => col.classList.remove("drop");
-    col.ondrop = (e) => {
-      e.preventDefault(); col.classList.remove("drop");
-      const t = byId(+e.dataTransfer.getData("text/plain"));
-      if (!t) return;
-      // dropping into another epic's lane also moves the ticket to that epic
-      const patch = {}, epic = col.dataset.epic ? +col.dataset.epic : null;
-      if (t.status !== col.dataset.status) patch.status = col.dataset.status;
-      if ((t.epic ?? null) !== epic) patch.epic = epic;
-      if (Object.keys(patch).length) update(t.id, patch, patch.status ? `→ ${STATUS_LABEL[patch.status]}` : `→ ${epic != null ? byId(epic).title : "no epic"}`);
-    };
-  });
 }
 
 function cardHtml(t) {
   // the epic is shown by the lane (or the filter)
   const p = t.priority;
   const meta = `#${t.id}` + (p ? ` <span class="prio ${p <= 3 ? "high" : p <= 6 ? "mid" : ""}" title="Priority ${p} (1 = highest)">P${p}</span>` : "");
-  return `<div class="card ${t.status}" draggable="true" data-id="${t.id}" data-open="${t.id}">
+  return `<div class="card ${t.status}" data-id="${t.id}" data-open="${t.id}" tabindex="0" role="button">
     ${mark(t.type)}<div class="t"><div>${esc(t.title)}</div><div class="meta">${meta}</div></div></div>`;
+}
+
+// ============ drag & drop ============
+// Pointer events, so it works with a mouse, a pen and a finger. A mouse picks a card up after a small move;
+// a finger after a long-press, so a normal swipe still scrolls. On a phone only one column shows, so while
+// dragging the column tabs are drop targets too (hovering one switches to that column).
+const DRAG_PX = 6, HOLD_MS = 300, HOLD_SLOP = 10, TAB_HOVER_MS = 550, EDGE = 56;
+let press = null;      // a pointer is down on a card, not dragging yet
+let noClickUntil = 0;  // swallow the click that follows a drop
+const swallowClick = () => { noClickUntil = Date.now() + 400; };
+document.addEventListener("click", (e) => {
+  if (Date.now() < noClickUntil) { noClickUntil = 0; e.stopImmediatePropagation(); e.preventDefault(); }
+}, true);
+
+document.addEventListener("pointerdown", (e) => {
+  const card = e.target.closest("#main .board .card");
+  if (!card || state.drag || !e.isPrimary || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  press = { id: +card.dataset.id, card, x: e.clientX, y: e.clientY, pid: e.pointerId, touch: e.pointerType === "touch" };
+  if (press.touch) press.timer = setTimeout(() => { if (!press) return; press.held = true; navigator.vibrate?.(12); startDrag(press.x, press.y); }, HOLD_MS);
+});
+addEventListener("pointermove", (e) => {
+  if (state.drag) { if (e.pointerId === state.drag.pid) dragMove(e.clientX, e.clientY); return; }
+  if (!press || e.pointerId !== press.pid) return;
+  const d = Math.hypot(e.clientX - press.x, e.clientY - press.y);
+  if (press.touch) { if (d > HOLD_SLOP) cancelPress(); }  // moved before the hold ended: it's a scroll
+  else if (d > DRAG_PX) startDrag(e.clientX, e.clientY);
+});
+addEventListener("pointerup", (e) => {
+  if (state.drag && e.pointerId === state.drag.pid) endDrag(true);
+  else if (press && e.pointerId === press.pid) cancelPress();
+});
+addEventListener("pointercancel", (e) => {
+  if (state.drag && e.pointerId === state.drag.pid) endDrag(false);
+  else if (press && e.pointerId === press.pid) cancelPress();
+});
+// once a card is picked up by a finger, the page must not scroll under it (touch-action can't change mid-gesture)
+document.addEventListener("touchmove", (e) => { if (state.drag) e.preventDefault(); }, { passive: false });
+document.addEventListener("contextmenu", (e) => { if ((press || state.drag) && e.target.closest(".board .card")) e.preventDefault(); });
+function cancelPress() { if (press) clearTimeout(press.timer); press = null; }
+
+function startDrag(x, y) {
+  const { card, id, pid, x: sx, y: sy } = press;
+  cancelPress();
+  if (!card.isConnected) return;
+  const r = card.getBoundingClientRect();
+  const ghost = card.cloneNode(true);
+  ghost.classList.add("ghost");
+  ghost.removeAttribute("data-open"); ghost.removeAttribute("data-id"); ghost.removeAttribute("tabindex");
+  ghost.setAttribute("aria-hidden", "true");
+  ghost.style.width = r.width + "px";
+  document.body.append(ghost);
+  card.classList.add("dragging");
+  document.body.classList.add("dragging");
+  getSelection()?.removeAllRanges();
+  state.drag = { id, card, ghost, pid, dx: sx - r.left, dy: sy - r.top, sx, sy, x, y, moved: false, target: null, tabTimer: null };
+  dragMove(x, y);
+  requestAnimationFrame(autoScroll);
+}
+
+function dragMove(x, y) {
+  const d = state.drag;
+  d.x = x; d.y = y;
+  if (Math.hypot(x - d.sx, y - d.sy) > DRAG_PX) d.moved = true;
+  d.ghost.style.transform = `translate(${x - d.dx}px, ${y - d.dy}px) rotate(1.5deg)`;
+  const el = document.elementFromPoint(x, y);
+  const target = el?.closest("#main .tabs button[data-col]") || el?.closest("#main .board .col") || null;
+  if (target === d.target) return;
+  d.target?.classList.remove("drop");
+  target?.classList.add("drop");
+  d.target = target;
+  clearTimeout(d.tabTimer);
+  const col = target?.dataset.col;
+  if (col && col !== state.mobileCol) d.tabTimer = setTimeout(() => showMobileCol(col), TAB_HOVER_MS);
+}
+
+// switch the phone's visible column without re-rendering (the card being dragged must stay)
+function showMobileCol(s) {
+  state.mobileCol = s;
+  document.querySelectorAll("#main .board .col").forEach((c) => c.classList.toggle("show", c.dataset.status === s));
+  document.querySelectorAll("#main .tabs button").forEach((b) => b.classList.toggle("on", b.dataset.col === s));
+}
+
+// scroll while the pointer is near the top (below the sticky header and tabs) or bottom of the screen
+function autoScroll() {
+  const d = state.drag; if (!d) return;
+  const tabs = $("#main .tabs");
+  const top = Math.max($("header").getBoundingClientRect().bottom, tabs?.offsetParent ? tabs.getBoundingClientRect().bottom : 0);
+  let v = 0;
+  if (d.y > top && d.y < top + EDGE) v = -(top + EDGE - d.y);
+  else if (d.y > innerHeight - EDGE) v = d.y - (innerHeight - EDGE);
+  if (v) { scrollBy(0, Math.sign(v) * Math.min(18, Math.ceil(Math.abs(v) / 3))); d.target = d.target && d.target.isConnected ? d.target : null; dragMove(d.x, d.y); }
+  requestAnimationFrame(autoScroll);
+}
+
+function endDrag(drop) {
+  const d = state.drag; if (!d) return;
+  state.drag = null;
+  clearTimeout(d.tabTimer);
+  d.ghost.remove(); d.card.classList.remove("dragging"); d.target?.classList.remove("drop");
+  document.body.classList.remove("dragging");
+  swallowClick();
+  const t = byId(d.id), tgt = drop && d.moved ? d.target : null;
+  if (t && tgt) {
+    // a column tab keeps the lane; a cell sets the column and, through its lane, the epic
+    const status = tgt.dataset.col || tgt.dataset.status;
+    const epic = tgt.dataset.col ? t.epic ?? null : tgt.dataset.epic ? +tgt.dataset.epic : null;
+    const patch = {};
+    if (t.status !== status) patch.status = status;
+    if ((t.epic ?? null) !== epic) patch.epic = epic;
+    const what = [patch.status && `→ ${STATUS_LABEL[status]}`, "epic" in patch && `→ ${epic != null ? byId(epic)?.title ?? "epic" : "no epic"}`];
+    if (Object.keys(patch).length) { update(t.id, patch, what.filter(Boolean).join(", ")); return; }
+  }
+  render();
 }
 
 function renderEpics(main) {
@@ -1323,6 +1431,9 @@ document.addEventListener("click", (e) => {
   if (o && !e.target.closest("[data-restore],[data-delete]")) { if (state.openId != null) commitText(); openTicket(+o.dataset.open); }
 });
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && state.drag) { endDrag(false); return; }
+  // cards are focusable: Enter or Space opens one
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches?.("#main .card")) { e.preventDefault(); e.target.click(); return; }
   if (e.key === "Escape" && $("#modalRoot").innerHTML) { state.openId != null ? closeModal() : ($("#modalRoot").innerHTML = ""); return; }
   if (e.target.closest?.("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "n" && state.view === "board" && configured()) { e.preventDefault(); $("#addTitle")?.focus(); }
@@ -1332,6 +1443,9 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) refr
 addEventListener("online", () => { flush(); tdFlush(); refresh(); });
 addEventListener("beforeunload", (e) => { commitText(); tdCommitEdit(); if (state.pending.length || td.pending.length) e.preventDefault(); });
 setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
+// the phone's column tabs stick just under the header
+const setVar = (k, v) => document.documentElement.style.setProperty(k, v);
+new ResizeObserver(() => setVar("--hdr-h", $("header").offsetHeight + "px")).observe($("header"));
 
 render();
 refresh();
