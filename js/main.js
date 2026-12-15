@@ -13,13 +13,7 @@ $("#nav").onclick = (e) => {
   const b = e.target.closest("[data-view]"); if (!b) return;
   setView(b.dataset.view);
 };
-$("#section").onclick = (e) => {
-  const b = e.target.closest("[data-section]"); if (!b) return;
-  const s = b.dataset.section;
-  if (s === "apps") { apps.open = null; appsRefresh(); }
-  if (s === "todo") td.refresh();
-  setView(s === "tickets" ? state.ticketView : s);
-};
+$("#homeBtn").onclick = () => goSection("home");
 $("#dlNav").onclick = (e) => {
   const b = e.target.closest("[data-dlpage]"); if (!b) return;
   dl.page = b.dataset.dlpage; localStorage.setItem("devlog.page", dl.page); render();
@@ -58,6 +52,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "/" && !$("#filters").classList.contains("hidden")) { e.preventDefault(); $("#q").focus(); $("#q").select(); }
   if (e.key === "Escape" && state.q && !$("#filters").classList.contains("hidden")) { $("#q").value = ""; setFilter("q", ""); }
   if (e.key === "n" && state.view === "todo" && configured()) { e.preventDefault(); $("#tdText")?.focus(); }
+  if (e.key === "h" && !$("#modalRoot").innerHTML) { e.preventDefault(); goSection("home"); }
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 addEventListener("online", () => { syncedFiles.forEach((f) => f.flush()); refresh(); });

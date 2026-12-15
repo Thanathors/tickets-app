@@ -16,12 +16,15 @@ function render() {
 function renderMain() {
   setSync();
   const section = SECTIONS.includes(state.view) ? state.view : "tickets";
-  document.querySelectorAll("#section button").forEach((b) => b.classList.toggle("on", b.dataset.section === section));
+  $("#where").textContent = SECTION_NAME[section];
+  $("#homeBtn").classList.toggle("on", section === "home");
+  document.title = section === "home" ? "David's" : `${SECTION_NAME[section]} · David's`;
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === state.view));
   $("#nav").classList.toggle("hidden", section !== "tickets");
   $("#dlNav").classList.toggle("hidden", section !== "devlog");
   document.querySelectorAll("#dlNav button").forEach((b) => b.classList.toggle("on", b.dataset.dlpage === dl.page));
   const main = $("#main");
+  if (section === "home") { $("#epicFilter").classList.add("hidden"); renderHome(main); return; }
   if (section === "apps") { $("#epicFilter").classList.add("hidden"); renderApps(main); return; }
   if (!configured()) {
     main.innerHTML = `<div class="empty" style="padding:40px 0">Connect your GitHub repo to get started.

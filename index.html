@@ -65,9 +65,11 @@
   nav { display: flex; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 2px; }
   nav button { color: var(--muted); }
   nav button.on { color: var(--text); background: var(--cell); border-color: var(--line); }
-  /* top-level switch: Tickets | Devlog */
-  nav.section button { font-size: 13.5px; padding: 5px 14px; }
-  nav.section button.on { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
+  /* home button: back to the dashboard */
+  #homeBtn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 34px; padding: 0;
+    color: var(--muted); border-color: var(--line); background: var(--surface); }
+  #homeBtn:hover { color: var(--accent); border-color: var(--accent); }
+  #homeBtn.on { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
   .spacer { flex: 1; }
   .sync { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
     display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -242,6 +244,17 @@
   .app-card b { font-family: var(--display); font-size: 18px; font-weight: 700; }
   .app-frame { display: block; width: 100%; height: 760px; border: 0; background: transparent; }
 
+  /* home (dashboard) */
+  .home-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .home-tile { display: flex; align-items: center; gap: 14px; text-align: left; padding: 16px; background: var(--surface);
+    border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 6px; font-weight: 400; font-size: 13.5px; min-width: 0; }
+  .home-tile:hover { background: var(--surface); border-color: var(--accent); }
+  .home-tile .ic { flex: none; width: 44px; height: 44px; border-radius: 4px; display: grid; place-content: center;
+    background: var(--accent-soft); color: var(--accent); }
+  .home-tile .tx { display: flex; flex-direction: column; min-width: 0; }
+  .home-tile .tx .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .home-tile b { font-family: var(--display); font-size: 19px; font-weight: 700; line-height: 1.2; }
+
   /* devlog (BestProjectEver) */
   .dl-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
   .dl-eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -354,7 +367,9 @@
     .dl-day { grid-template-columns: 44px minmax(0, 1fr); gap: 10px; }
     .dl-tile { width: 44px; height: 44px; } .dl-tile b { font-size: 19px; }
     .dl-card { padding: 12px; }
-    header h1 { display: none; }
+    header h1 { font-size: 18px; margin-right: 4px; }
+    header h1::before { display: none; }
+    .home-tiles { grid-template-columns: minmax(0, 1fr); }
     .board { grid-template-columns: minmax(0, 1fr); }
     .seg.tabs { display: flex; margin-bottom: 10px; position: sticky; top: var(--hdr-h, 0px); z-index: 4; }
     /* while dragging every lane shows, so a card can go to an epic that has nothing in this column */
@@ -392,13 +407,9 @@
 </head>
 <body>
 <header>
-  <h1>David's</h1>
-  <nav id="section" class="section" aria-label="Section">
-    <button data-section="todo">To Do</button>
-    <button data-section="tickets" class="on">Tickets</button>
-    <button data-section="devlog">Devlog</button>
-    <button data-section="apps">Apps</button>
-  </nav>
+  <button id="homeBtn" title="Home (H)" aria-label="Home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button>
+  <h1 id="where">David's</h1>
   <nav id="dlNav" class="hidden" aria-label="Devlog pages">
     <button data-dlpage="days" class="on">Days</button>
     <button data-dlpage="budget">Budget</button>
@@ -462,6 +473,7 @@
 <script src="js/modal.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/apps.js"></script>
+<script src="js/home.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

@@ -87,8 +87,8 @@ function runOps(list, label = list[0]?.message, undoable = true) {
 
 // look for newer versions of what's on screen
 function refresh() {
-  if (state.view === "devlog") dlRefresh();
-  if (state.view === "todo") td.refresh();
+  if (state.view === "devlog" || state.view === "home") dlRefresh();
+  if (state.view === "todo" || state.view === "home") td.refresh();
   return tk.refresh();
 }
 

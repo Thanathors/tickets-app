@@ -1,8 +1,8 @@
 // Offline support. Pages and files of this site: network first (new versions show up at once),
 // cached copy when offline. Google Fonts: cached copy first. GitHub API calls are never touched.
-const CACHE = "tickets-v11";
+const CACHE = "tickets-v12";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png",
-  "js/github.js", "js/store.js", "js/sync.js", "js/undo.js", "js/filters.js", "js/views.js", "js/dnd.js", "js/bulk.js", "js/devlog.js", "js/todo.js", "js/modal.js", "js/settings.js", "js/apps.js", "js/main.js"];
+  "js/github.js", "js/store.js", "js/sync.js", "js/undo.js", "js/filters.js", "js/views.js", "js/dnd.js", "js/bulk.js", "js/devlog.js", "js/todo.js", "js/modal.js", "js/settings.js", "js/apps.js", "js/home.js", "js/main.js"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

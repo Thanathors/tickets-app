@@ -5,14 +5,14 @@
 // todo.json next to tickets.json:
 // { version: 1, categories: [{ id, name }], items: [{ id, text, done, cat: id|null, created, doneAt }] }
 // Ids are short strings made on the device, so changes replay on top of another device's save without remapping.
-const SECTIONS = ["todo", "devlog", "apps"]; // top-level sections besides Tickets (whose views are board/epics/archive)
+const SECTIONS = ["home", "todo", "devlog", "apps"]; // top-level sections besides Tickets (whose views are board/epics/archive)
 const todoPath = () => cfg.path.replace(/[^/]*$/, "todo.json");
 const tdNormal = (d) => ({ version: 1, ...(d || {}),
   categories: Array.isArray(d?.categories) ? d.categories : [], items: Array.isArray(d?.items) ? d.items : [] });
 // todo.json on the shared store (td.data, td.change, td.refresh…), plus what this device is showing
 const td = Object.assign(syncedFile({
   name: "todo", path: todoPath, apply: tdApply, normal: tdNormal,
-  onChange: () => { if (state.view === "todo") render(); },
+  onChange: () => { if (state.view === "todo" || state.view === "home") render(); },
   onError: () => { if (state.view === "todo" && !td.data) render(); },
 }), { editing: null, renaming: null, folded: new Set(JSON.parse(localStorage.getItem("todo.folded") || "[]")) });
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
