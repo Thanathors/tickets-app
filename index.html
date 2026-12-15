@@ -137,6 +137,28 @@
   .empty { color: var(--muted); font-size: 13px; padding: 8px 4px; }
   .seg.tabs { display: none; }
 
+  /* select mode */
+  .check { display: none; flex: none; width: 18px; height: 18px; border: 2px solid var(--line); border-radius: 4px; background: var(--cell);
+    align-self: center; place-content: center; }
+  body.selecting .check { display: grid; }
+  .sel .check { background: var(--accent); border-color: var(--accent); }
+  .sel .check::after { content: ""; width: 4px; height: 9px; border: solid var(--accent-ink); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+  .card.sel, .card.sel:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface)); }
+  .list .row.sel, .list .row.sel:hover { background: var(--accent-soft); }
+  body.selecting .list .row[data-sel] > button { display: none; }
+  body.selecting #main [data-sel] { -webkit-user-select: none; user-select: none; }
+  #selectBtn { border-color: var(--line); background: var(--surface); }
+  #selectBtn[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
+  #bulkBar { position: fixed; z-index: 15; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom));
+    width: min(1148px, calc(100% - 24px)); background: var(--surface); border: 1px solid var(--accent); border-radius: 8px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, .25); padding: 8px 10px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "n acts pick"; gap: 6px 10px; align-items: center; }
+  #bulkN { grid-area: n; font-weight: 700; white-space: nowrap; }
+  #bulkN small { font-weight: 400; color: var(--muted); }
+  .bacts { grid-area: acts; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .bpick { grid-area: pick; display: flex; gap: 6px; }
+  #bulkBar button:not(.primary) { border-color: var(--line); background: var(--cell); }
+  #bulkBar button:disabled, #bulkBar select:disabled { opacity: .45; cursor: default; }
   /* undo toast */
   #toast { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
     bottom: calc(12px + max(var(--bar-h, 0px), env(safe-area-inset-bottom))); max-width: calc(100% - 24px);
@@ -357,6 +379,14 @@
     .scrim { padding: 0; align-items: stretch; }
     .modal { border-radius: 0; min-height: 100%; border: 0; padding-top: calc(18px + env(safe-area-inset-top)); }
     .card { padding: 12px; }
+    /* bulk bar: full width at the bottom, big targets for thumbs */
+    #bulkBar { left: 0; right: 0; transform: none; width: auto; bottom: 0; border-radius: 12px 12px 0 0; border-width: 1px 0 0;
+      padding: 10px max(12px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n pick" "acts acts"; }
+    #bulkBar button, #bulkBar select { min-height: 44px; }
+    .bacts { flex-wrap: nowrap; } .bacts select { flex: 1 1 0; min-width: 0; padding: 7px 2px 7px 6px; } .bacts button { flex: none; padding: 7px 12px; }
+    #bulkN small { display: block; }
+    .check { width: 22px; height: 22px; }
   }
 </style>
 </head>
@@ -379,9 +409,10 @@
     <button data-view="archive">Archive</button>
   </nav>
   <select id="epicFilter" title="Show tickets from one epic"></select>
+  <button id="selectBtn" class="hidden" aria-pressed="false" title="Select several tickets to change them at once (Esc leaves)">Select</button>
   <div class="spacer"></div>
   <div class="sync" id="sync" title="Sync status"><i></i><span>…</span></div>
-  <button id="settingsBtn" title="Settings">⚙</button>
+  <button id="settingsBtn" title="Settings" aria-label="Settings">⚙</button>
 </header>
 
 <!-- outside #main so a sync re-render never touches what is being typed -->
@@ -399,6 +430,22 @@
 <main id="main"></main>
 <div id="modalRoot"></div>
 <div id="toast" class="hidden" role="status" aria-live="polite"></div>
+<div id="bulkBar" class="hidden" role="toolbar" aria-label="Selected tickets">
+  <span id="bulkN" aria-live="polite"></span>
+  <div class="bacts">
+    <select id="bStatus" aria-label="Set the status of the selected tickets"></select>
+    <select id="bEpic" aria-label="Move the selected tickets to an epic"></select>
+    <select id="bPrio" aria-label="Set the priority of the selected tickets"></select>
+    <button type="button" id="bArchive">Archive</button>
+    <button type="button" id="bRestore">Restore</button>
+    <button type="button" id="bDelete" class="danger">Delete</button>
+  </div>
+  <div class="bpick">
+    <button type="button" id="bAll">Select all</button>
+    <button type="button" id="bClear">Clear</button>
+    <button type="button" id="bDone" class="primary">Done</button>
+  </div>
+</div>
 
 <script>
 // ============ storage format (shared with tickets.py) ============
@@ -521,6 +568,8 @@ const state = {
   // search + filters on the board and archive (kept on this device, like the epic filter)
   q: localStorage.getItem("tickets.q") || "", fType: localStorage.getItem("tickets.fType") || "all",
   fPrio: localStorage.getItem("tickets.fPrio") || "any", filtersOpen: false, count: null,
+  // select mode: the ids picked for a bulk change
+  selecting: false, sel: new Set(),
 };
 if (!["all", "task", "bug"].includes(state.fType)) state.fType = "all";
 if (!["any", "none", ...PRIORITIES.map(String)].includes(state.fPrio)) state.fPrio = "any";
@@ -770,6 +819,7 @@ function render() {
   const focused = document.activeElement?.closest?.("#main .card")?.dataset.id;
   renderMain();
   renderFilters();
+  renderBulkBar();
   if (focused && document.activeElement === document.body) $(`#main .card[data-id="${focused}"]`)?.focus({ preventScroll: true });
 }
 
@@ -882,8 +932,8 @@ function cardHtml(t) {
   // the epic is shown by the lane (or the filter)
   const p = t.priority;
   const meta = `#${t.id}` + (p ? ` <span class="prio ${p <= 3 ? "high" : p <= 6 ? "mid" : ""}" title="Priority ${p} (1 = highest)">P${p}</span>` : "");
-  return `<div class="card ${t.status}" data-id="${t.id}" data-open="${t.id}" tabindex="0" role="button">
-    ${mark(t.type)}<div class="t"><div>${esc(t.title)}</div><div class="meta">${meta}</div></div></div>`;
+  return `<div class="card ${t.status}${selCls(t.id)}" data-id="${t.id}" data-open="${t.id}" ${selAttrs(t.id)} tabindex="0">
+    ${checkHtml}${mark(t.type)}<div class="t"><div>${esc(t.title)}</div><div class="meta">${meta}</div></div></div>`;
 }
 
 // ============ drag & drop ============
@@ -900,21 +950,28 @@ document.addEventListener("click", (e) => {
 
 document.addEventListener("pointerdown", (e) => {
   noClickUntil = 0;  // a new press: its click is a real one
-  const card = e.target.closest("#main .board .card");
-  if (!card || state.drag || !e.isPrimary || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  press = { id: +card.dataset.id, card, x: e.clientX, y: e.clientY, pid: e.pointerId, touch: e.pointerType === "touch" };
-  if (press.touch) press.timer = setTimeout(() => { if (!press) return; press.held = true; navigator.vibrate?.(12); startDrag(press.x, press.y); }, HOLD_MS);
+  const el = e.target.closest("#main [data-sel]");
+  if (!el || state.drag || state.selecting || !e.isPrimary || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const card = el.matches(".board .card") ? el : null, touch = e.pointerType === "touch";
+  if (!card && !touch) return;  // list rows: only a finger's long-press does something (starts select mode)
+  press = { id: +el.dataset.sel, card, x: e.clientX, y: e.clientY, pid: e.pointerId, touch };
+  if (touch) press.timer = setTimeout(() => {
+    if (!press) return;
+    press.held = true; navigator.vibrate?.(12);
+    if (card) startDrag(press.x, press.y);  // a card: pick it up (letting go without moving selects it instead)
+    else { startSelect(press.id); noClickUntil = Infinity; }
+  }, HOLD_MS);
 });
 addEventListener("pointermove", (e) => {
   if (state.drag) { if (e.pointerId === state.drag.pid) dragMove(e.clientX, e.clientY); return; }
   if (!press || e.pointerId !== press.pid) return;
   const d = Math.hypot(e.clientX - press.x, e.clientY - press.y);
-  if (press.touch) { if (d > HOLD_SLOP) cancelPress(); }  // moved before the hold ended: it's a scroll
+  if (press.touch) { if (!press.held && d > HOLD_SLOP) cancelPress(); }  // moved before the hold ended: it's a scroll
   else if (d > DRAG_PX) startDrag(e.clientX, e.clientY);
 });
 addEventListener("pointerup", (e) => {
   if (state.drag && e.pointerId === state.drag.pid) endDrag(true);
-  else if (press && e.pointerId === press.pid) cancelPress();
+  else if (press && e.pointerId === press.pid) { if (press.held) swallowClick(); cancelPress(); }
 });
 addEventListener("pointercancel", (e) => {
   if (state.drag && e.pointerId === state.drag.pid) endDrag(false);
@@ -922,11 +979,11 @@ addEventListener("pointercancel", (e) => {
 });
 // once a card is picked up by a finger, the page must not scroll under it (touch-action can't change mid-gesture)
 document.addEventListener("touchmove", (e) => { if (state.drag) e.preventDefault(); }, { passive: false });
-document.addEventListener("contextmenu", (e) => { if ((press || state.drag) && e.target.closest(".board .card")) e.preventDefault(); });
+document.addEventListener("contextmenu", (e) => { if ((press || state.drag || state.selecting) && e.target.closest("#main [data-sel]")) e.preventDefault(); });
 function cancelPress() { if (press) clearTimeout(press.timer); press = null; }
 
 function startDrag(x, y) {
-  const { card, id, pid, x: sx, y: sy } = press;
+  const { card, id, pid, touch, x: sx, y: sy } = press;
   cancelPress();
   if (!card.isConnected) return;
   const r = card.getBoundingClientRect();
@@ -939,7 +996,7 @@ function startDrag(x, y) {
   card.classList.add("dragging");
   document.body.classList.add("dragging");
   getSelection()?.removeAllRanges();
-  state.drag = { id, card, ghost, pid, dx: sx - r.left, dy: sy - r.top, sx, sy, x, y, moved: false, target: null, tabTimer: null };
+  state.drag = { id, card, ghost, pid, touch, dx: sx - r.left, dy: sy - r.top, sx, sy, x, y, moved: false, target: null, tabTimer: null };
   dragMove(x, y);
   requestAnimationFrame(autoScroll);
 }
@@ -950,7 +1007,10 @@ function dragMove(x, y) {
   if (Math.hypot(x - d.sx, y - d.sy) > DRAG_PX) d.moved = true;
   d.ghost.style.transform = `translate(${x - d.dx}px, ${y - d.dy}px) rotate(1.5deg)`;
   const el = document.elementFromPoint(x, y);
-  const target = el?.closest("#main .tabs button[data-col]") || el?.closest("#main .board .col") || null;
+  let target = el?.closest("#main .tabs button[data-col]") || el?.closest("#main .board .col") || null;
+  // on the tab bar but between (or just above) two buttons: the one under the finger's x
+  if (!target && el?.closest("#main .tabs")) target = [...document.querySelectorAll("#main .tabs button[data-col]")]
+    .find((b) => { const r = b.getBoundingClientRect(); return x >= r.left && x <= r.right; }) || null;
   if (target === d.target) return;
   d.target?.classList.remove("drop");
   target?.classList.add("drop");
@@ -997,8 +1057,122 @@ function endDrag(drop) {
     const what = [patch.status && `→ ${STATUS_LABEL[status]}`, "epic" in patch && `→ ${epic != null ? byId(epic)?.title ?? "epic" : "no epic"}`];
     if (Object.keys(patch).length) { update(t.id, patch, what.filter(Boolean).join(", ")); return; }
   }
+  if (t && d.touch && !d.moved && drop) { startSelect(t.id); return; }
   render();
 }
+
+// ============ select mode + bulk actions ============
+// "Select" (or Ctrl/Cmd+click, or a finger's long-press) picks tickets; a bar then changes them all at once.
+// A bulk change is one batch of ops, so it saves as one commit and undoes as one step.
+const SEL_VIEWS = ["board", "archive", "epics"];
+const checkHtml = `<span class="check" aria-hidden="true"></span>`;
+const selCls = (id) => state.selecting && state.sel.has(id) ? " sel" : "";
+const selAttrs = (id) => `data-sel="${id}" ` + (state.selecting ? `role="checkbox" aria-checked="${state.sel.has(id)}"` : `role="button"`);
+// what each view can select: board tasks/bugs, archived tickets, live epics
+const selFits = (t) => state.view === "board" ? !t.archived && t.type !== "epic"
+  : state.view === "archive" ? !!t.archived : t.type === "epic" && !t.archived;
+const selTickets = () => [...state.sel].map(byId).filter(Boolean);
+
+function startSelect(id) {
+  state.selecting = true;
+  if (id != null) state.sel.add(id);
+  render();
+}
+function stopSelect() { state.selecting = false; state.sel.clear(); render(); }
+function toggleSel(id, on = !state.sel.has(id)) {
+  on ? state.sel.add(id) : state.sel.delete(id);
+  document.querySelectorAll(`#main [data-sel="${id}"]`).forEach((el) => { el.classList.toggle("sel", on); el.setAttribute("aria-checked", on); });
+  renderBulkBar();
+}
+// what's on screen right now (on a phone: the visible column only)
+const shownSel = () => [...document.querySelectorAll("#main [data-sel]")].filter((el) => el.offsetParent).map((el) => +el.dataset.sel);
+
+let bulkEpicKey = null;
+function renderBulkBar() {
+  const can = configured() && !!state.data && SEL_VIEWS.includes(state.view);
+  if (state.selecting && !can) { state.selecting = false; state.sel.clear(); }
+  const on = state.selecting;
+  document.body.classList.toggle("selecting", on);
+  const btn = $("#selectBtn");
+  btn.classList.toggle("hidden", !can);
+  btn.setAttribute("aria-pressed", on);
+  $("#bulkBar").classList.toggle("hidden", !on);
+  if (!on) return;
+  // drop what was deleted, archived or restored elsewhere (a sync, an undo); keep what a filter only hides
+  for (const id of state.sel) { const t = byId(id); if (!t || !selFits(t)) state.sel.delete(id); }
+  const inDom = new Set([...document.querySelectorAll("#main [data-sel]")].map((el) => +el.dataset.sel));
+  const n = state.sel.size, hidden = [...state.sel].filter((id) => !inDom.has(id)).length;
+  $("#bulkN").innerHTML = `${n} selected${hidden ? ` <small>${hidden} hidden by filters</small>` : ""}`;
+  const v = state.view;
+  const show = { bStatus: v === "board", bEpic: v === "board", bPrio: v === "board", bArchive: v !== "archive", bRestore: v === "archive", bDelete: v === "archive" };
+  for (const [k, vis] of Object.entries(show)) { const el = $("#" + k); el.classList.toggle("hidden", !vis); el.disabled = !n; }
+  if (!$("#bStatus").options.length) {
+    $("#bStatus").innerHTML = `<option value="">Status</option>` + STATUSES.map(([s, l]) => `<option value="${s}">${l}</option>`).join("");
+    $("#bPrio").innerHTML = `<option value="">Priority</option><option value="none">No priority</option>` +
+      PRIORITIES.map((p) => `<option value="${p}">P${p}</option>`).join("");
+  }
+  // rebuilt only when the epics change, so an open picker isn't pulled away by a sync
+  const key = JSON.stringify(epics().map((e) => [e.id, e.title]));
+  if (key !== bulkEpicKey) {
+    bulkEpicKey = key;
+    $("#bEpic").innerHTML = `<option value="">Epic</option><option value="none">No epic</option>` +
+      epics().map((e) => `<option value="${e.id}">${esc(e.title)}</option>`).join("");
+  }
+  const shown = shownSel();
+  $("#bAll").disabled = !shown.length || shown.every((id) => state.sel.has(id));
+  $("#bClear").disabled = !n;
+}
+// the page keeps room under the board for the bar (and the undo toast sits above it)
+new ResizeObserver(() => {
+  const bar = $("#bulkBar");
+  setVar("--bar-h", bar.offsetHeight ? Math.max(0, innerHeight - bar.getBoundingClientRect().top) + "px" : "0px");
+}).observe($("#bulkBar"));
+
+// one batch, one commit message, one undo step
+function bulk(ops, label) {
+  if (!ops.length) { showToast("Nothing to change", false); return; }
+  runOps(ops.map((o, i) => ({ op: o, message: i ? "" : label })), label);
+}
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+function bulkSet(field, value, what) {
+  const ts = selTickets().filter((t) => t.type !== "epic" && (t[field] ?? null) !== value);
+  bulk(ts.map((t) => ({ kind: "update", id: t.id, patch: { [field]: value } })), `${plural(ts.length, "ticket")} → ${what}`);
+}
+$("#bStatus").onchange = (e) => { const s = e.target.value; e.target.value = ""; if (s) bulkSet("status", s, STATUS_LABEL[s]); };
+$("#bEpic").onchange = (e) => {
+  const v = e.target.value; e.target.value = ""; if (!v) return;
+  const epic = v === "none" ? null : +v;
+  bulkSet("epic", epic, epic == null ? "no epic" : byId(epic)?.title ?? "epic");
+};
+$("#bPrio").onchange = (e) => {
+  const v = e.target.value; e.target.value = ""; if (!v) return;
+  bulkSet("priority", v === "none" ? null : +v, v === "none" ? "no priority" : `P${v}`);
+};
+$("#bArchive").onclick = () => {
+  const ids = selTickets().filter((t) => !t.archived).map((t) => t.id);
+  bulk(ids.length ? [{ kind: "archive", ids, value: true }] : [], `Archive ${plural(ids.length, state.view === "epics" ? "epic" : "ticket")}`);
+};
+$("#bRestore").onclick = () => {
+  const ids = selTickets().filter((t) => t.archived).map((t) => t.id);
+  bulk(ids.length ? [{ kind: "archive", ids, value: false }] : [], `Restore ${plural(ids.length, "ticket")}`);
+};
+$("#bDelete").onclick = () => {
+  const ids = selTickets().filter((t) => t.archived).map((t) => t.id);
+  if (ids.length && !confirm(`Delete ${plural(ids.length, "ticket")} for good?`)) return;
+  bulk(ids.length ? [{ kind: "delete", ids }] : [], `Delete ${plural(ids.length, "ticket")}`);
+};
+$("#bAll").onclick = () => { shownSel().forEach((id) => state.sel.add(id)); render(); };
+$("#bClear").onclick = () => { state.sel.clear(); render(); };
+$("#bDone").onclick = stopSelect;
+$("#selectBtn").onclick = () => state.selecting ? stopSelect() : startSelect();
+// in select mode a tap (or Enter/Space) toggles instead of opening; Ctrl/Cmd+click starts select mode
+document.addEventListener("click", (e) => {
+  const el = e.target.closest?.("#main [data-sel]");
+  if (!el || !(state.selecting || e.ctrlKey || e.metaKey)) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const id = +el.dataset.sel;
+  if (!state.selecting) startSelect(id); else toggleSel(id);
+}, true);
 
 function renderEpics(main) {
   const list = epics();
@@ -1006,7 +1180,7 @@ function renderEpics(main) {
     <form class="add" id="addEpic"><input type="text" id="epicTitle" placeholder="New epic…" autocomplete="off" enterkeyhint="done"></form>
     <div class="list">${list.map((e) => {
       const kids = childrenOf(e.id), done = kids.filter((k) => k.status === "resolved").length;
-      return `<div class="row" data-goto="${e.id}">${mark("epic")}
+      return `<div class="row${selCls(e.id)}" data-goto="${e.id}" ${selAttrs(e.id)}>${checkHtml}${mark("epic")}
         <div class="t"><div>${esc(e.title)}</div><div class="sub">#${e.id} · ${done}/${kids.length} resolved</div></div>
         <span class="pill" data-s="${e.status}">${STATUS_LABEL[e.status]}</span>
         <div class="bar"><div style="width:${kids.length ? (100 * done) / kids.length : 0}%"></div></div>
@@ -1030,7 +1204,7 @@ function renderArchive(main) {
   state.count = { n: list.length, total: all.length };
   main.innerHTML = `<div class="list">${list.map((t) => {
     const e = t.epic != null ? byId(t.epic) : null;
-    return `<div class="row" data-open="${t.id}">${mark(t.type)}
+    return `<div class="row${selCls(t.id)}" data-open="${t.id}" ${selAttrs(t.id)}>${checkHtml}${mark(t.type)}
       <div class="t"><div>${esc(t.title)}</div><div class="sub">#${t.id} · ${STATUS_LABEL[t.status]}${e ? " · " + esc(e.title) : ""}</div></div>
       <button data-restore="${t.id}">Restore</button>
       <button class="danger" data-delete="${t.id}">Delete</button></div>`;
@@ -1632,6 +1806,7 @@ addEventListener("message", (e) => {
 
 // ============ wiring ============
 function setView(view) {
+  if (view !== state.view) { state.selecting = false; state.sel.clear(); }
   state.view = view;
   if (!SECTIONS.includes(view)) { state.ticketView = view; localStorage.setItem("tickets.ticketView", view); }
   localStorage.setItem("tickets.view", view);
@@ -1674,6 +1849,7 @@ document.addEventListener("keydown", (e) => {
   // cards are focusable: Enter or Space opens one
   if ((e.key === "Enter" || e.key === " ") && e.target.matches?.("#main .card")) { e.preventDefault(); e.target.click(); return; }
   if (e.key === "Escape" && $("#modalRoot").innerHTML) { state.openId != null ? closeModal() : ($("#modalRoot").innerHTML = ""); return; }
+  if (e.key === "Escape" && state.selecting) { e.preventDefault(); stopSelect(); return; }
   // Ctrl/Cmd+Z undoes the last ticket change (text boxes keep their own undo)
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z" && !e.target.closest?.("input, textarea")
       && !SECTIONS.includes(state.view) && undoStack.length && !state.drag) { e.preventDefault(); undo(); return; }
