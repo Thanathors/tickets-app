@@ -35,7 +35,7 @@ function openSettings() {
     try {
       const remote = await fetchRemote();
       saveCfg();
-      state.data = remote.data; state.sha = remote.sha; state.error = null; cache();
+      tk.set(remote);
       close(); render();
     } catch (e) { $("#sErr").textContent = e.message; }
   };

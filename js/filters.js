@@ -36,7 +36,7 @@ const noMatchHtml = (what) => `<div class="empty lane-empty">No ${what} match th
 
 // the filter bar lives outside #main; this brings it in line with the state after each render
 function renderFilters() {
-  const show = configured() && !!state.data && (state.view === "board" || state.view === "archive");
+  const show = configured() && !!tk.data && (state.view === "board" || state.view === "archive");
   const bar = $("#filters");
   bar.classList.toggle("hidden", !show);
   if (!show) return;

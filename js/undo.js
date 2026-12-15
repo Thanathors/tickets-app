@@ -27,9 +27,10 @@ function recordUndo(label, before) {
 
 function undo() {
   const u = undoStack.pop();
-  if (!u || !state.data) return;
-  const list = [], newId = {};  // deleted id -> id of the re-created ticket
-  const push = (o) => { o.at = now(); apply(state.data, o, {}); list.push({ op: o, message: list.length ? "" : `Undo: ${u.label}` }); };
+  if (!u || !tk.data) return;
+  let n = 0; const newId = {};  // deleted id -> id of the re-created ticket
+  // each op is applied at once (later ones see what earlier ones did); one commit for all of them
+  const push = (o) => tk.add(o, n++ ? "" : `Undo: ${u.label}`);
   const live = (x) => x == null ? null : newId[x] ?? (byId(x) ? x : null);  // an epic, if it still exists
   // 1. remove what the change created
   const made = u.changes.filter((c) => !c.before && byId(c.id)).map((c) => c.id);
@@ -38,8 +39,8 @@ function undo() {
   const gone = u.changes.filter((c) => !c.after && !byId(c.id))
     .sort((a, b) => (b.before.type === "epic") - (a.before.type === "epic"));
   for (const c of gone) {
-    newId[c.id] = state.data.nextId;
-    push({ kind: "create", ticket: { ...c.before, id: state.data.nextId, epic: c.before.type === "epic" ? null : live(c.before.epic) } });
+    newId[c.id] = tk.data.nextId;
+    push({ kind: "create", ticket: { ...c.before, id: tk.data.nextId, epic: c.before.type === "epic" ? null : live(c.before.epic) } });
   }
   const kept = u.changes.filter((c) => c.before && c.after && byId(c.id));
   // 3. archived flags. Archiving an epic also (un)archives its tickets, so epics go first, then each
@@ -61,7 +62,7 @@ function undo() {
   }
   // an open ticket shows the restored values, not what was in its boxes
   if (state.openId != null && u.changes.some((c) => c.id === state.openId)) $("#modalRoot").innerHTML = "";
-  if (list.length) { state.pending.push(...list); cache(); render(); flush(); }
+  if (n) tk.save();
   const back = gone.filter((c) => c.before.type !== "epic" || gone.length === 1).map((c) => `#${newId[c.id]}`);
   showToast(`Undone: ${u.label}${back.length && back.length <= 3 ? ` — back as ${back.join(", ")}` : ""}`, false);
 }

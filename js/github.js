@@ -41,7 +41,7 @@ function b64encode(str) {
 
 async function fetchRemote(path) {
   const r = await fetch(`${fileUrl(path)}?ref=${encodeURIComponent(cfg.branch)}`, { headers: headers(), cache: "no-store" });
-  if (r.status === 404) return { data: { version: 1, nextId: 1, tickets: [] }, sha: null };
+  if (r.status === 404) return { data: null, sha: null };  // not made yet: each file fills in its own empty shape
   if (r.status === 401) throw new Error("GitHub rejected the token — check Settings");
   if (!r.ok) throw new Error(`GitHub error ${r.status}`);
   const j = await r.json();

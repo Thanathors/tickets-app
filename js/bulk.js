@@ -29,7 +29,7 @@ const shownSel = () => [...document.querySelectorAll("#main [data-sel]")].filter
 
 let bulkEpicKey = null;
 function renderBulkBar() {
-  const can = configured() && !!state.data && SEL_VIEWS.includes(state.view);
+  const can = configured() && !!tk.data && SEL_VIEWS.includes(state.view);
   if (state.selecting && !can) { state.selecting = false; state.sel.clear(); }
   const on = state.selecting;
   document.body.classList.toggle("selecting", on);

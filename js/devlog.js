@@ -112,7 +112,7 @@ function budgetHtml(spent) {
 }
 
 function dayHtml(d) {
-  const id = ytId(d.youtube || ""), editing = dl.editing === d.day, tk = d.tickets || [];
+  const id = ytId(d.youtube || ""), editing = dl.editing === d.day, done = d.tickets || [];
   const video = !id ? `<div class="empty dl-novideo">No video yet. Add one with <code>/Day &lt;link&gt;</code> or Edit.</div>`
     : dl.playing === d.day
       ? `<div class="dl-video"><iframe src="https://www.youtube-nocookie.com/embed/${esc(id)}?autoplay=1&rel=0" title="Day ${d.day} video"
@@ -127,8 +127,8 @@ function dayHtml(d) {
       ${(d.summary || []).length ? `<ul class="dl-sum">${d.summary.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
       ${video}
       ${id ? `<a class="sub dl-yt" href="${esc(d.youtube)}" target="_blank" rel="noopener">Open on YouTube ↗</a>` : ""}
-      <div class="dl-tickets"><div class="dl-label">Tickets resolved (${tk.length})</div>
-        ${tk.length ? `<ul>${tk.map((t) => `<li><code>#${esc(t.id)}</code><span>${esc(t.title)}</span></li>`).join("")}</ul>` : `<div class="empty">None this day.</div>`}</div>
+      <div class="dl-tickets"><div class="dl-label">Tickets resolved (${done.length})</div>
+        ${done.length ? `<ul>${done.map((t) => `<li><code>#${esc(t.id)}</code><span>${esc(t.title)}</span></li>`).join("")}</ul>` : `<div class="empty">None this day.</div>`}</div>
       ${editing ? `<form class="dl-form" data-dlform="${d.day}">
         <label class="f" for="dlYt">YouTube link</label><input type="text" id="dlYt" value="${esc(d.youtube || "")}" placeholder="https://youtu.be/…" autocomplete="off">
         <label class="f" for="dlTitle">Headline</label><input type="text" id="dlTitle" value="${esc(d.title || "")}">

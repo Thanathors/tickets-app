@@ -30,7 +30,7 @@ function renderMain() {
     return;
   }
   if (section === "todo") { $("#epicFilter").classList.add("hidden"); renderTodo(main); return; }
-  if (!state.data) { main.innerHTML = `<div class="empty">Loading…</div>`; return; }
+  if (!tk.data) { main.innerHTML = `<div class="empty">Loading…</div>`; return; }
 
   // epic filter
   const ef = $("#epicFilter");

@@ -17,7 +17,7 @@ $("#section").onclick = (e) => {
   const b = e.target.closest("[data-section]"); if (!b) return;
   const s = b.dataset.section;
   if (s === "apps") { apps.open = null; appsRefresh(); }
-  if (s === "todo") tdRefresh();
+  if (s === "todo") td.refresh();
   setView(s === "tickets" ? state.ticketView : s);
 };
 $("#dlNav").onclick = (e) => {
@@ -57,8 +57,8 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "n" && state.view === "todo" && configured()) { e.preventDefault(); $("#tdText")?.focus(); }
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
-addEventListener("online", () => { flush(); tdFlush(); refresh(); });
-addEventListener("beforeunload", (e) => { commitText(); tdCommitEdit(); if (state.pending.length || td.pending.length) e.preventDefault(); });
+addEventListener("online", () => { syncedFiles.forEach((f) => f.flush()); refresh(); });
+addEventListener("beforeunload", (e) => { commitText(); tdCommitEdit(); if (syncedFiles.some((f) => f.pending.length)) e.preventDefault(); });
 setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
 // the phone's column tabs stick just under the header
 new ResizeObserver(() => setVar("--hdr-h", $("header").offsetHeight + "px")).observe($("header"));

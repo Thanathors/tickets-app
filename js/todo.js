@@ -1,4 +1,4 @@
-// To Do section (todo.json: a simple checklist, with its own save queue).
+// To Do section (todo.json: a simple checklist, synced through the shared store).
 // Loaded by index.html as a plain script: all the files share one global scope and run in the order listed there.
 
 // ============ To Do (simple checklist) ============
@@ -9,10 +9,12 @@ const SECTIONS = ["todo", "devlog", "apps"]; // top-level sections besides Ticke
 const todoPath = () => cfg.path.replace(/[^/]*$/, "todo.json");
 const tdNormal = (d) => ({ version: 1, ...(d || {}),
   categories: Array.isArray(d?.categories) ? d.categories : [], items: Array.isArray(d?.items) ? d.items : [] });
-const td = { data: (() => { const c = JSON.parse(localStorage.getItem("todo.cache") || "null"); return c && tdNormal(c); })(),
-  sha: localStorage.getItem("todo.sha"), pending: [], flushing: false, error: null,
-  editing: null, renaming: null, folded: new Set(JSON.parse(localStorage.getItem("todo.folded") || "[]")) };
-const tdCache = () => { localStorage.setItem("todo.cache", JSON.stringify(td.data)); if (td.sha) localStorage.setItem("todo.sha", td.sha); };
+// todo.json on the shared store (td.data, td.change, td.refresh…), plus what this device is showing
+const td = Object.assign(syncedFile({
+  name: "todo", path: todoPath, apply: tdApply, normal: tdNormal,
+  onChange: () => { if (state.view === "todo") render(); },
+  onError: () => { if (state.view === "todo" && !td.data) render(); },
+}), { editing: null, renaming: null, folded: new Set(JSON.parse(localStorage.getItem("todo.folded") || "[]")) });
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 function tdApply(d, o) {
@@ -28,51 +30,13 @@ function tdApply(d, o) {
     case "delCat": d.categories = d.categories.filter((c) => c.id !== o.id); d.items = d.items.filter((x) => x.cat !== o.id); break;
   }
 }
-function tdOp(o, message) {
-  o.at = now();
-  tdApply(td.data, o);
-  td.pending.push({ op: o, message: "To Do: " + message });
-  tdCache(); render(); tdFlush();
-}
-async function tdFlush() {
-  if (td.flushing || !td.pending.length) return;
-  td.flushing = true; setSync();
-  try {
-    while (td.pending.length) {
-      const batch = td.pending.length;
-      try {
-        td.sha = await pushRemote(serialize(td.data), td.sha, td.pending.map((p) => p.message).join("; "), todoPath());
-        td.pending.splice(0, batch); td.error = null;
-      } catch (e) {
-        if (!e.conflict) throw e;
-        // another device saved first: take theirs and replay ours on top
-        const r = await fetchRemote(todoPath());
-        const d = tdNormal(r.data);
-        td.pending.forEach((p) => tdApply(d, p.op));
-        td.data = d; td.sha = r.sha; render();
-      }
-      tdCache();
-    }
-  } catch (e) {
-    td.error = navigator.onLine ? e.message : "Offline — will retry";
-    setTimeout(tdFlush, 5000);
-  } finally { td.flushing = false; setSync(); }
-}
-async function tdRefresh() {
-  if (!configured() || td.flushing || td.pending.length) return;
-  try {
-    const r = await fetchRemote(todoPath());
-    td.error = null;
-    if (r.sha !== td.sha || !td.data) { td.data = tdNormal(r.data); td.sha = r.sha; tdCache(); if (state.view === "todo") render(); }
-  } catch (e) { td.error = navigator.onLine ? e.message : "Offline"; if (state.view === "todo" && !td.data) render(); }
-  setSync();
-}
+const tdOp = (o, message) => td.change(o, "To Do: " + message);
 
 const tdCatOptions = (sel) => `<option value="">No category</option>` +
   td.data.categories.map((c) => `<option value="${esc(c.id)}" ${sel === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("");
 
 function renderTodo(main) {
-  if (!td.data) { main.innerHTML = `<div class="empty">${td.error ? esc(td.error) : "Loading the to-do list…"}</div>`; tdRefresh(); return; }
+  if (!td.data) { main.innerHTML = `<div class="empty">${td.error ? esc(td.error) : "Loading the to-do list…"}</div>`; td.refresh(); return; }
   // keep what's being typed (and where) when a sync re-renders
   const texts = () => [...main.querySelectorAll("input[type=text]")];
   const active = document.activeElement, focusKey = texts().includes(active) ? tdKey(active) : null;
