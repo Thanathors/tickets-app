@@ -37,6 +37,7 @@ function renderModal() {
         ${t.type === "epic" ? "" : `<select id="epicSel"><option value="">No epic</option>${epics().map((e) =>
           `<option value="${e.id}" ${t.epic === e.id ? "selected" : ""}>${esc(e.title)}</option>`).join("")}</select>`}
         ${t.type === "epic" ? "" : `<select id="prioSel" title="Priority (1 = highest)">${prioOptions(t.priority ?? null)}</select>`}
+        ${t.type === "epic" ? "" : dueBtn("ticket:" + t.id, t.due)}
       </div>
       <textarea placeholder="Description, notes, links…">${esc(keep?.desc ?? t.description ?? "")}</textarea>
       ${t.type === "epic" ? `<div class="children list"><label class="f">${kids.length} ticket${kids.length === 1 ? "" : "s"} in this epic</label>

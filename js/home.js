@@ -16,19 +16,74 @@ const ICONS = {
 };
 const SECTION_NAME = { home: "David's", todo: "To Do", tickets: "Tickets", notes: "Notes", devlog: "Devlog", apps: "Apps" };
 
+// capture bar state: kind of thing, its date, and the half-typed text (kept across re-renders)
+const home = { capType: localStorage.getItem("home.capType") || "todo", cap: { due: null }, text: "" };
+const CAP_NAMES = { todo: "Add something to do…", ticket: "Add a ticket…", note: "Jot a note…" };
+
+function greeting() {
+  const h = new Date().getHours(), part = h < 12 ? "morning" : h < 18 ? "afternoon" : "evening";
+  return `Good ${part}, David`;
+}
+
 function renderHome(main) {
+  if (!td.data && !td.busy) td.refresh();
+  if (!nt.data && !nt.busy) nt.refresh();
+  const focus = document.activeElement?.id === "capText";
   const tiles = ["todo", "tickets", "notes", "devlog", "apps"];
+  const t = todayStr(), end = addDays(t, 14);
+  const soon = dueItems().filter((it) => !it.done && dueDate(it.due) <= end);
+  const row = (it) => dueRow(it, dueLabel(it.due));
   main.innerHTML = `<div class="home">
+    <div class="home-greet"><h2>${greeting()}</h2><span class="muted">${new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span></div>
+    <form class="cap" id="capForm">
+      <div class="seg" id="capType">${[["todo", "To do"], ["ticket", "Ticket"], ["note", "Note"]].map(([k, l]) =>
+        `<button type="button" data-capty="${k}" class="${home.capType === k ? "on" : ""}">${l}</button>`).join("")}</div>
+      <input type="text" id="capText" value="${esc(home.text)}" placeholder="${CAP_NAMES[home.capType]}" autocomplete="off" enterkeyhint="done">
+      ${home.capType === "note" ? "" : dueBtn("cap", home.cap.due)}
+      <button class="primary">Add</button>
+    </form>
+    <section class="up-panel" id="upPanel" title="Open the calendar">
+      <div class="up-head"><span>Upcoming</span><span class="up-open">${CAL_SVG}Calendar</span></div>
+      ${soon.map(row).join("")}
+    </section>
     <div class="home-tiles">${tiles.map((s) => `
       <button class="home-tile" data-go="${s}" data-s="${s}">
         <span class="ic">${ICONS[s]}</span>
         <b>${SECTION_NAME[s]}</b>
       </button>`).join("")}</div>
   </div>`;
+  if (focus) { const i = $("#capText"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
+
+document.addEventListener("input", (e) => { if (e.target.id === "capText") home.text = e.target.value; });
+document.addEventListener("click", (e) => {
+  const ty = e.target.closest("[data-capty]");
+  if (ty) { home.capType = ty.dataset.capty; localStorage.setItem("home.capType", home.capType); render(); $("#capText")?.focus(); return; }
+  const todo = e.target.closest("[data-uptodo]");
+  if (todo) { closeCalendar(); td.editing = todo.dataset.uptodo; goSection("todo"); return; }
+  const panel = e.target.closest("#upPanel");
+  if (panel && !e.target.closest(".up-row")) openCalendar();
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".up-row")) { e.preventDefault(); e.target.click(); }
+});
+document.addEventListener("submit", (e) => {
+  if (e.target.id !== "capForm") return;
+  e.preventDefault();
+  const text = home.text.trim(); if (!text) { $("#capText").focus(); return; }
+  const kind = home.capType;
+  if (kind === "ticket" ? !tk.data : kind === "todo" ? !td.data : !nt.data) { showToast("Still loading — try again in a moment"); return; }
+  const due = home.cap.due;
+  home.text = ""; home.cap.due = null;
+  if (kind === "todo") tdAdd(text, null, due);
+  else if (kind === "ticket") createTicket({ type: "task", title: text, due });
+  else ntOp({ kind: "add", note: { id: uid(), title: "", text, color: "", pinned: false, archived: false, created: now(), updated: now() } }, `add ${ntName("", text)}`);
+  $("#capText")?.focus();
+});
 
 // open a section the way its old tab did: Tickets goes back to the last board/epics/archive view
 function goSection(s) {
+  closeCalendar();
   if (s === "apps") { apps.open = null; appsRefresh(); }
   if (s === "todo") td.refresh();
   if (s === "devlog") dlRefresh();

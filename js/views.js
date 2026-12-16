@@ -10,6 +10,7 @@ function render() {
   renderMain();
   renderFilters();
   renderBulkBar();
+  if (cal.open) renderCalendar();
   if (focused && document.activeElement === document.body) $(`#main .card[data-id="${focused}"]`)?.focus({ preventScroll: true });
 }
 
@@ -25,7 +26,7 @@ function renderMain() {
   document.querySelectorAll("#ntNav button").forEach((b) => b.classList.toggle("on", (b.dataset.ntpage === "archive") === nt.archive));
   document.querySelectorAll("#dlNav button").forEach((b) => b.classList.toggle("on", b.dataset.dlpage === dl.page));
   const main = $("#main");
-  if (section === "home") { $("#epicFilter").classList.add("hidden"); renderHome(main); return; }
+  if (section === "home") { $("#epicFilter").classList.add("hidden"); renderHome(main); if (state.openId != null) renderModal(); return; }
   if (section === "apps") { $("#epicFilter").classList.add("hidden"); renderApps(main); return; }
   if (!configured()) {
     main.innerHTML = `<div class="empty" style="padding:40px 0">Connect your GitHub repo to get started.
@@ -126,7 +127,8 @@ function renderBoard(main) {
 function cardHtml(t) {
   // the epic is shown by the lane (or the filter)
   const p = t.priority;
-  const meta = `#${t.id}` + (p ? ` <span class="prio ${p <= 3 ? "high" : p <= 6 ? "mid" : ""}" title="Priority ${p} (1 = highest)">P${p}</span>` : "");
+  const meta = `#${t.id}` + (p ? ` <span class="prio ${p <= 3 ? "high" : p <= 6 ? "mid" : ""}" title="Priority ${p} (1 = highest)">P${p}</span>` : "")
+    + (t.due && t.status !== "resolved" ? " " + dueChip(t.due) : "");
   return `<div class="card ${t.status}${selCls(t.id)}" data-id="${t.id}" data-open="${t.id}" ${selAttrs(t.id)} tabindex="0">
     ${checkHtml}${mark(t.type)}<div class="t"><div>${esc(t.title)}</div><div class="meta">${meta}</div></div></div>`;
 }

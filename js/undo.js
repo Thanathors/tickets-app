@@ -6,7 +6,7 @@
 // the normal queue (so it syncs, and works offline): update ↔ update with the old values, archive ↔ restore,
 // create ↔ delete, and a deleted ticket is created again (with a new id) with its old fields and epic.
 // Only the fields the change touched are put back, so edits made since on another device stay.
-const UNDO_FIELDS = ["type", "title", "description", "status", "epic", "priority"];
+const UNDO_FIELDS = ["type", "title", "description", "status", "epic", "priority", "due"];
 const undoStack = [];
 const snapshot = () => new Map(tickets().map((t) => [t.id, { ...t }]));
 const norm = (f, v) => f === "archived" ? !!v : f === "description" ? v || "" : v ?? null;

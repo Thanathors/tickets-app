@@ -12,7 +12,7 @@ const tdNormal = (d) => ({ version: 1, ...(d || {}),
 // todo.json on the shared store (td.data, td.change, td.refresh…), plus what this device is showing
 const td = Object.assign(syncedFile({
   name: "todo", path: todoPath, apply: tdApply, normal: tdNormal,
-  onChange: () => { if (state.view === "todo") render(); },
+  onChange: () => { if (state.view === "todo" || state.view === "home") render(); },
   onError: () => { if (state.view === "todo" && !td.data) render(); },
 }), { editing: null, renaming: null, folded: new Set(JSON.parse(localStorage.getItem("todo.folded") || "[]")) });
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -48,7 +48,7 @@ function tdOp(o, message) {
 // ---- undo (same idea as the tickets' undo: inverse ops through the queue, so it syncs and works offline) ----
 // Ids are kept, so an undone delete brings back the very same item or category, in its old place.
 // Only what the change touched is put back: edits made since on another device stay.
-const TD_FIELDS = ["text", "done", "cat"];
+const TD_FIELDS = ["text", "done", "cat", "due"];
 const tdUndoStack = [];
 const tdSnap = () => ({ cats: td.data.categories.map((c) => ({ ...c })), items: td.data.items.map((x) => ({ ...x })) });
 const tdDiff = (b, a) => TD_FIELDS.some((f) => (b[f] ?? null) !== (a[f] ?? null));
@@ -125,11 +125,12 @@ function renderTodo(main) {
         <input type="checkbox" class="td-check" data-tdcheck="${esc(x.id)}" ${x.done ? "checked" : ""} aria-label="Done">
         <div class="td-edit"><input type="text" id="tdEditText" value="${esc(x.text)}" autocomplete="off" enterkeyhint="done">
           <div class="td-editbar"><select id="tdEditCat" title="Category">${tdCatOptions(x.cat ?? null)}</select>
+            ${dueBtn("todo:" + x.id, x.due)}
             <button type="button" class="danger" data-tddel="${esc(x.id)}">Delete</button>
             <button type="button" class="primary" data-tdsave>Done</button></div></div></li>`
     : `<li class="td-row ${x.done ? "done" : ""}" data-titem="${esc(x.id)}">
         <input type="checkbox" class="td-check" data-tdcheck="${esc(x.id)}" ${x.done ? "checked" : ""} aria-label="Done: ${esc(x.text)}">
-        <span class="td-text" data-tdedit="${esc(x.id)}" title="Edit">${esc(x.text)}</span></li>`;
+        <span class="td-text" data-tdedit="${esc(x.id)}" title="Edit">${esc(x.text)}</span>${x.due ? `<button type="button" class="duechip-btn" data-duepick="todo:${esc(x.id)}">${dueChip(x.due)}</button>` : ""}</li>`;
   const group = (g) => {
     const key = g.id ?? "", left = g.items.filter((x) => !x.done);
     const sorted = [...left, ...g.items.filter((x) => x.done)];
@@ -171,9 +172,9 @@ const tdKey = (i) => i.id === "tdEditText" ? "edit:" + i.closest("[data-titem]")
   : i.id === "tdRename" ? "ren:" + i.closest("[data-tcat]")?.dataset.tcat
   : i.id || "quick:" + i.dataset.tdquick;
 
-function tdAdd(text, cat) {
+function tdAdd(text, cat, due = null) {
   text = text.trim(); if (!text) return;
-  tdOp({ kind: "add", item: { id: uid(), text, done: false, cat: cat || null, created: now(), doneAt: null } }, `add ${text}`);
+  tdOp({ kind: "add", item: { id: uid(), text, done: false, cat: cat || null, due: due || null, created: now(), doneAt: null } }, `add ${text}`);
 }
 function tdCommitEdit() {
   const id = td.editing, x = td.data?.items.find((i) => i.id === id), inp = $("#tdEditText");

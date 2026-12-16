@@ -44,6 +44,7 @@ document.addEventListener("keydown", (e) => {
   // cards are focusable: Enter or Space opens one
   if ((e.key === "Enter" || e.key === " ") && e.target.matches?.("#main .card")) { e.preventDefault(); e.target.click(); return; }
   if (e.key === "Escape" && $("#modalRoot").innerHTML) { state.openId != null ? closeModal() : ($("#modalRoot").innerHTML = ""); return; }
+  if (e.key === "Escape" && cal.open) { closeCalendar(); return; }
   if (e.key === "Escape" && state.selecting) { e.preventDefault(); stopSelect(); return; }
   // Ctrl/Cmd+Z undoes the last change in this section: tickets or To Do (text boxes keep their own undo)
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z"

@@ -258,6 +258,55 @@
     background: var(--accent-soft); color: var(--accent); }
   .home-tile b { font-family: var(--display); font-kerning: none; font-size: 19px; font-weight: 700; line-height: 1.2; }
 
+  /* due dates, picker, capture bar, upcoming panel, calendar */
+  .due { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); padding: 6px 9px; font-weight: 500; }
+  .due.none { color: var(--muted); }
+  .due.today, .duechip.today { color: var(--accent); border-color: var(--accent); }
+  .due.over, .duechip.over { color: var(--red); border-color: var(--red); }
+  .duechip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+  .duechip svg { width: 12px; height: 12px; }
+  .duechip-btn { padding: 0 4px; margin-left: 6px; border: 0; }
+  .dp { position: fixed; z-index: 40; width: 280px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+  .dp-head, .cal-head { display: flex; align-items: center; gap: 6px; }
+  .dp-head b { flex: 1; text-align: center; }
+  .dp-grid, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin: 8px 0; }
+  .dp-w, .cal-w { text-align: center; font-size: 11.5px; color: var(--muted); padding: 2px 0; }
+  .dp-d { padding: 7px 0; text-align: center; font-weight: 500; }
+  .dp-d.out, .cal-cell.out { color: var(--muted); opacity: .55; }
+  .dp-d.today, .cal-cell.today { border-color: var(--accent); }
+  .dp-d.sel, .cal-cell.sel { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .dp-foot { display: flex; align-items: center; gap: 6px; border-top: 1px dashed var(--line); padding-top: 8px; }
+  .dp-time { flex: 1; display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+  .dp-time input { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; min-width: 0; }
+  .home-greet { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 0 14px; }
+  .home-greet h2 { margin: 0; font-family: var(--display); font-kerning: none; font-size: 24px; }
+  .cap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-bottom: 14px; }
+  .cap input[type=text] { flex: 1; min-width: 140px; }
+  .up-panel { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 6px; padding: 8px 14px 6px; margin-bottom: 14px; cursor: pointer; }
+  .up-head { display: flex; justify-content: space-between; align-items: center; padding: 4px 0 6px; font-weight: 700; }
+  .up-open { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .up-panel:hover .up-open { color: var(--accent); }
+  .up-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px dashed var(--line); cursor: pointer; min-width: 0; }
+  .up-row:hover .t { color: var(--accent); }
+  .up-row .d { flex: none; width: 92px; font-weight: 700; font-size: 13px; }
+  .up-row .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .up-row .src { flex: none; font-size: 12px; color: var(--muted); }
+  .up-row.over .d { color: var(--red); } .up-row.today .d { color: var(--accent); }
+  .up-row.done .t { text-decoration: line-through; color: var(--muted); } .up-row.done .d { color: var(--muted); }
+  .scrim.cal-scrim { z-index: 19; }
+  .modal.cal { max-width: 560px; }
+  .cal-head h3 { margin: 0 6px; min-width: 140px; text-align: center; font-family: var(--display); font-kerning: none; font-size: 19px; }
+  .cal-cell { min-height: 54px; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; gap: 4px; border: 1px solid var(--line); font-weight: 600; }
+  .cal-cell .dots { display: flex; gap: 3px; align-items: center; min-height: 8px; }
+  .cal-cell .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); }
+  .cal-cell .dots i.over { background: var(--red); } .cal-cell .dots i.today { background: var(--accent); } .cal-cell .dots i.done { background: var(--muted); opacity: .6; }
+  .cal-cell.sel .dots i { box-shadow: 0 0 0 1px var(--accent-ink); }
+  .cal-cell .dots small { font-size: 10px; }
+  .cal-day { border-top: 1px dashed var(--line); padding-top: 10px; }
+  .cal-day h4 { margin: 0 0 4px; }
+  .cal-add { margin: 10px 0 0; }
+  @media (max-width: 720px) { .cap .seg { width: 100%; } .cap .seg button { flex: 1; } .up-row .d { width: 76px; } .cal-cell { min-height: 46px; } }
+
   /* notes: colored cards in columns */
   :is(.note, .n-new, .note-modal, .n-dot) { --nc: var(--surface); }
   :is(.note, .n-new, .note-modal, .n-dot)[data-c="red"] { --nc: #e06c6c; }
@@ -504,6 +553,7 @@
   <div class="fmeta hidden"><span class="fcount" id="fCount" aria-live="polite"></span><button type="button" id="fReset">Reset filters</button></div>
 </div>
 <main id="main"></main>
+<div id="calRoot"></div>
 <div id="modalRoot"></div>
 <div id="toast" class="hidden" role="status" aria-live="polite"></div>
 <div id="bulkBar" class="hidden" role="toolbar" aria-label="Selected tickets">
@@ -534,11 +584,13 @@
 <script src="js/dnd.js"></script>
 <script src="js/bulk.js"></script>
 <script src="js/devlog.js"></script>
+<script src="js/dates.js"></script>
 <script src="js/todo.js"></script>
 <script src="js/notes.js"></script>
 <script src="js/modal.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/apps.js"></script>
+<script src="js/calendar.js"></script>
 <script src="js/home.js"></script>
 <script src="js/main.js"></script>
 </body>
