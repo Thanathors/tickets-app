@@ -26,6 +26,13 @@ function greeting() {
   return `Good ${part}, David`;
 }
 
+const clockText = () => { const d = new Date(); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+const dateText = () => new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+// the device's own clock, no network; only these two texts change, so nothing being typed is touched
+setInterval(() => { const t = $("#homeTime"); if (!t) return;
+  if (t.textContent !== clockText()) t.textContent = clockText();
+  if ($("#homeDate").textContent !== dateText()) $("#homeDate").textContent = dateText(); }, 1000);
+
 function renderHome(main) {
   if (!td.data && !td.busy) td.refresh();
   if (!nt.data && !nt.busy) nt.refresh();
@@ -35,7 +42,7 @@ function renderHome(main) {
   const soon = dueItems().filter((it) => !it.done && dueDate(it.due) <= end);
   const row = (it) => dueRow(it, dueLabel(it.due));
   main.innerHTML = `<div class="home">
-    <div class="home-greet"><h2>${greeting()}</h2><span class="muted">${new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span></div>
+    <div class="home-greet"><h2>${greeting()}</h2><div class="home-clock"><b id="homeTime">${clockText()}</b><span id="homeDate">${dateText()}</span></div></div>
     <form class="cap" id="capForm">
       <div class="seg" id="capType">${[["todo", "To do"], ["ticket", "Ticket"], ["note", "Note"]].map(([k, l]) =>
         `<button type="button" data-capty="${k}" class="${home.capType === k ? "on" : ""}">${l}</button>`).join("")}</div>
