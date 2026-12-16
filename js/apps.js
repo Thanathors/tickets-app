@@ -60,11 +60,11 @@ function renderApps(main) {
   if (app && main.querySelector(`.app-frame[data-app-id="${CSS.escape(app.id)}"]`)) return;
   if (!app) {
     main.innerHTML = `<div class="dl-head"><div><div class="dl-eyebrow">Small things</div><h2>Apps</h2></div></div>
-      ${apps.list.length ? `<div class="apps-grid">${apps.list.map((a) => `<button class="app-card" data-app="${esc(a.id)}"><b>${esc(a.name)}</b>
+      ${apps.list.some((a) => !a.home) ? `<div class="apps-grid">${apps.list.filter((a) => !a.home).map((a) => `<button class="app-card" data-app="${esc(a.id)}"><b>${esc(a.name)}</b>
         <span class="muted">${esc(a.desc || "")}</span></button>`).join("")}</div>` : `<div class="empty">No apps yet.</div>`}`;
     return;
   }
-  main.innerHTML = `<div class="dl-head"><div><div class="dl-eyebrow"><button data-app="">← Apps</button></div>
+  main.innerHTML = `<div class="dl-head"><div><div class="dl-eyebrow">${app.home ? `<button data-go="home">← Home</button>` : `<button data-app="">← Apps</button>`}</div>
       <h2>${esc(app.name)}</h2></div></div>
     <div class="empty" id="appStatus">Loading…</div>`;
   appHtml(app).then((html) => {

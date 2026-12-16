@@ -11,10 +11,11 @@ const ICONS = {
   tickets: svg(`<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="6" rx="1"/>`),
   notes: svg(`<path d="M5 3h14v11l-7 7H5z"/><path d="M12 21v-7h7"/><path d="M8 8h8M8 12h4"/>`),
   devlog: svg(`<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M10 13.5l4 2-4 2z"/>`),
+  whiteboard: svg(`<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21l2-4M16 21l-2-4"/><path d="M7 13c2-4 3 1 5-2s3 0 5-2"/>`),
   apps: svg(`<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
     <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>`),
 };
-const SECTION_NAME = { home: "David's", todo: "To Do", tickets: "Tickets", notes: "Notes", devlog: "Devlog", apps: "Apps" };
+const SECTION_NAME = { home: "David's", todo: "To Do", tickets: "Tickets", notes: "Notes", whiteboard: "Whiteboard", devlog: "Devlog", apps: "Apps" };
 
 // capture bar state: kind of thing, its date, and the half-typed text (kept across re-renders)
 const home = { capType: localStorage.getItem("home.capType") || "todo", cap: { due: null }, text: "" };
@@ -29,7 +30,7 @@ function renderHome(main) {
   if (!td.data && !td.busy) td.refresh();
   if (!nt.data && !nt.busy) nt.refresh();
   const focus = document.activeElement?.id === "capText";
-  const tiles = ["todo", "tickets", "notes", "devlog", "apps"];
+  const tiles = ["todo", "notes", "whiteboard", "tickets", "devlog", "apps"];
   const t = todayStr(), end = addDays(t, 14);
   const soon = dueItems().filter((it) => !it.done && dueDate(it.due) <= end);
   const row = (it) => dueRow(it, dueLabel(it.due));
@@ -85,6 +86,7 @@ document.addEventListener("submit", (e) => {
 function goSection(s) {
   closeCalendar();
   if (s === "apps") { apps.open = null; appsRefresh(); }
+  if (s === "whiteboard") { apps.open = "whiteboard"; localStorage.setItem("apps.open", "whiteboard"); appsRefresh(); setView("apps"); return; } // an app, but it lives on Home
   if (s === "todo") td.refresh();
   if (s === "devlog") dlRefresh();
   if (s === "notes") nt.refresh();
