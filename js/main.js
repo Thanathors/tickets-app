@@ -64,4 +64,9 @@ new ResizeObserver(() => setVar("--hdr-h", $("header").offsetHeight + "px")).obs
 
 render();
 refresh();
+// ?go=todo|notes|whiteboard|tickets|devlog|apps|home opens that section (used by the phone widget's buttons)
+{
+  const go = new URLSearchParams(location.search).get("go");
+  if (go) { history.replaceState(null, "", location.pathname); if (["home", "todo", "notes", "whiteboard", "tickets", "devlog", "apps"].includes(go)) goSection(go); }
+}
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
