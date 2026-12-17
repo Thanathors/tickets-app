@@ -17,9 +17,12 @@ function syncedFile({ name, path, apply, normal = (d) => d, onReplay, onChange =
   const cached = JSON.parse(localStorage.getItem(name + ".cache") || "null");
   const f = {
     name, data: cached && normal(cached), sha: localStorage.getItem(name + ".sha"),
-    pending: [], flushing: false, error: null,
+    pending: JSON.parse(localStorage.getItem(name + ".pending") || "[]"), flushing: false, error: null,
     get busy() { return f.flushing || f.pending.length > 0; },
     cache() {
+      // the changes still waiting to be saved are kept too, so closing the tab (or the phone killing the app) before they
+      // reach GitHub doesn't lose them: they are sent the next time the app opens
+      if (f.pending.length) localStorage.setItem(name + ".pending", JSON.stringify(f.pending)); else localStorage.removeItem(name + ".pending");
       localStorage.setItem(name + ".cache", JSON.stringify(f.data));
       if (f.sha) localStorage.setItem(name + ".sha", f.sha);
     },
@@ -74,6 +77,7 @@ function syncedFile({ name, path, apply, normal = (d) => d, onReplay, onChange =
     },
   };
   syncedFiles.push(f);
+  if (f.pending.length) setTimeout(() => { if (configured()) f.flush(); }, 0); // left over from last time
   return f;
 }
 
