@@ -248,6 +248,14 @@
   .app-card:hover { background: var(--surface); border-color: var(--accent); }
   .app-card b { font-family: var(--display); font-kerning: none; font-size: 18px; font-weight: 700; }
   .app-frame { display: block; width: 100%; height: 760px; border: 0; background: transparent; }
+  /* a "fill" app on a phone: over the whole screen, under a one-line bar with the way back */
+  body:has(.app-full) { overflow: hidden; }
+  .app-full { position: fixed; inset: 0; z-index: 20; background: var(--bg); display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .app-full .dl-head { margin: 0; padding: 4px 8px; }
+  .app-full .dl-head h2 { display: none; }
+  .app-full .dl-eyebrow { margin: 0; }
+  .app-full .app-frame { flex: 1; min-height: 0; height: auto; }
 
   /* home (dashboard) */
   .home-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } /* 3 across, then 3 more; one column on a phone (below) */

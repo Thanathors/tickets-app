@@ -4,7 +4,8 @@
 // ============ apps ============
 // Small standalone pages kept in the private data repo, like the tickets: apps/apps.json lists them,
 // each is an .html in apps/. They load with the token and show in a frame. To add one: drop the .html
-// in apps/ of the data repo and list it in apps/apps.json.
+// in apps/ of the data repo and list it in apps/apps.json. "fill": true gives it the whole screen on a
+// phone (the page then gets data-fill on <html> and lays itself out to the frame's height).
 async function fetchText(path) {
   const r = await fetch(`${fileUrl(path)}?ref=${encodeURIComponent(cfg.branch)}`, { headers: headers(), cache: "no-store" });
   if (r.status === 404) return null;
@@ -64,15 +65,16 @@ function renderApps(main) {
         <span class="muted">${esc(a.desc || "")}</span></button>`).join("")}</div>` : `<div class="empty">No apps yet.</div>`}`;
     return;
   }
-  main.innerHTML = `<div class="dl-head"><div><div class="dl-eyebrow">${app.home ? `<button data-go="home">← Home</button>` : `<button data-app="">← Apps</button>`}</div>
+  const fill = !!app.fill && matchMedia("(max-width: 700px), (pointer: coarse) and (max-height: 500px)").matches;
+  main.innerHTML = `${fill ? `<div class="app-full">` : ""}<div class="dl-head"><div><div class="dl-eyebrow">${app.home ? `<button data-go="home">← Home</button>` : `<button data-app="">← Apps</button>`}</div>
       <h2>${esc(app.name)}</h2></div></div>
-    <div class="empty" id="appStatus">Loading…</div>`;
+    <div class="empty" id="appStatus">Loading…</div>${fill ? `</div>` : ""}`;
   appHtml(app).then((html) => {
     if (apps.open !== app.id || state.view !== "apps") return;
     const f = document.createElement("iframe");
     f.className = "app-frame"; f.dataset.appId = app.id; f.title = app.name;
     // the app reads ?theme= from its URL when served as a file; here it gets the theme on <html> instead
-    f.srcdoc = html.replace(/<html\b/i, `<html data-theme="${appTheme()}"`);
+    f.srcdoc = html.replace(/<html\b/i, `<html data-theme="${appTheme()}"${fill ? " data-fill" : ""}`);
     $("#appStatus")?.replaceWith(f);
   }).catch((e) => { const s = $("#appStatus"); if (s) s.textContent = e.message; });
 }
@@ -80,5 +82,5 @@ function openApp(id) { apps.open = id || null; id ? localStorage.setItem("apps.o
 document.addEventListener("click", (e) => { const a = e.target.closest("[data-app]"); if (a) openApp(a.dataset.app); });
 addEventListener("message", (e) => {
   const f = $(".app-frame");
-  if (f && e.source === f.contentWindow && e.data?.appHeight) f.style.height = e.data.appHeight + "px";
+  if (f && !f.closest(".app-full") && e.source === f.contentWindow && e.data?.appHeight) f.style.height = e.data.appHeight + "px";
 });
