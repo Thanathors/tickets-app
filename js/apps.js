@@ -6,6 +6,8 @@
 // each is an .html in apps/. They load with the token and show in a frame. To add or edit one: vault.py get / put
 // in the data repo (the files are encrypted), and list it in apps/apps.json. "fill": true gives it the whole screen on a
 // phone (the page then gets data-fill on <html> and lays itself out to the frame's height).
+// "cat" puts it in a section of the Apps page (APP_CATS); one without goes under Other.
+const APP_CATS = [["game", "Games"], ["helper", "Helpers"], ["utility", "Utilities"]];
 async function fetchText(path) {
   return (await fetchFile(path))?.text ?? null;
 }
@@ -45,6 +47,15 @@ async function appHtml(app) {
   if (t == null) throw new Error(`${app.file} isn't in the repo`);
   return t;
 }
+// one titled grid per category that has apps
+function appSections() {
+  const known = APP_CATS.map(([id]) => id);
+  return [...APP_CATS, ["", "Other"]].map(([id, label]) => {
+    const list = apps.list.filter((a) => (known.includes(a.cat) ? a.cat : "") === id);
+    return list.length ? `<h3 class="apps-cat">${label}</h3><div class="apps-grid">${list.map((a) => `<button class="app-card" data-app="${esc(a.id)}"><b>${esc(a.name)}</b>
+      <span class="muted">${esc(a.desc || "")}</span></button>`).join("")}</div>` : "";
+  }).join("");
+}
 function renderApps(main) {
   if (!configured()) {
     main.innerHTML = `<div class="empty" style="padding:40px 0">Connect your GitHub repo to get started.
@@ -57,12 +68,11 @@ function renderApps(main) {
   if (app && main.querySelector(`.app-frame[data-app-id="${CSS.escape(app.id)}"]`)) return;
   if (!app) {
     main.innerHTML = `<div class="dl-head"><div><div class="dl-eyebrow">Small things</div><h2>Apps</h2></div></div>
-      ${apps.list.some((a) => !a.home) ? `<div class="apps-grid">${apps.list.filter((a) => !a.home).map((a) => `<button class="app-card" data-app="${esc(a.id)}"><b>${esc(a.name)}</b>
-        <span class="muted">${esc(a.desc || "")}</span></button>`).join("")}</div>` : `<div class="empty">No apps yet.</div>`}`;
+      ${appSections() || `<div class="empty">No apps yet.</div>`}`;
     return;
   }
   const fill = !!app.fill && matchMedia("(max-width: 700px), (pointer: coarse) and (max-height: 500px)").matches;
-  main.innerHTML = `${fill ? `<div class="app-full">` : ""}<div class="dl-head"><div><div class="dl-eyebrow">${app.home ? `<button data-go="home">← Home</button>` : `<button data-app="">← Apps</button>`}</div>
+  main.innerHTML = `${fill ? `<div class="app-full">` : ""}<div class="dl-head"><div><div class="dl-eyebrow"><button data-app="">← Apps</button></div>
       <h2>${esc(app.name)}</h2></div></div>
     <div class="empty" id="appStatus">Loading…</div>${fill ? `</div>` : ""}`;
   appHtml(app).then((html) => {

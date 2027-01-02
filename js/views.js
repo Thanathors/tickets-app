@@ -36,6 +36,7 @@ function renderMain() {
   }
   if (section === "todo") { $("#epicFilter").classList.add("hidden"); renderTodo(main); return; }
   if (section === "notes") { $("#epicFilter").classList.add("hidden"); renderNotes(main); return; }
+  if (section === "wiki") { $("#epicFilter").classList.add("hidden"); renderWiki(main); if (state.openId != null) renderModal(); return; }
   if (!tk.data) { main.innerHTML = `<div class="empty">Loading…</div>`; return; }
 
   // epic filter
@@ -146,8 +147,7 @@ function renderBoard(main) {
 function cardHtml(t) {
   // the epic is shown by the lane (or the filter)
   const p = t.priority;
-  const meta = `#${t.id}` + (p ? ` <span class="prio ${p <= 3 ? "high" : p <= 6 ? "mid" : ""}" title="Priority ${p} (1 = highest)">P${p}</span>` : "")
-    + (t.due && t.status !== "resolved" ? " " + dueChip(t.due) : "");
+  const meta = `#${t.id}` + (p ? ` <span class="prio ${p <= 3 ? "high" : p <= 6 ? "mid" : ""}" title="Priority ${p} (1 = highest)">P${p}</span>` : "");
   return `<div class="card ${t.status}${selCls(t.id)}" data-id="${t.id}" data-open="${t.id}" ${selAttrs(t.id)} tabindex="0">
     ${checkHtml}${mark(t.type)}<div class="t"><div>${esc(t.title)}</div><div class="meta">${meta}</div></div></div>`;
 }

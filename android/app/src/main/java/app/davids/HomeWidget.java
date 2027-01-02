@@ -21,8 +21,8 @@ public class HomeWidget extends AppWidgetProvider {
     private static final int[] ROW = {R.id.row1, R.id.row2, R.id.row3, R.id.row4, R.id.row5};
     private static final int[] DATE = {R.id.d1, R.id.d2, R.id.d3, R.id.d4, R.id.d5};
     private static final int[] TEXT = {R.id.t1, R.id.t2, R.id.t3, R.id.t4, R.id.t5};
-    private static final String[] GO = {"todo", "notes", "whiteboard", "tickets", "devlog", "apps"};
-    private static final int[] TILE = {R.id.b_todo, R.id.b_notes, R.id.b_whiteboard, R.id.b_tickets, R.id.b_devlog, R.id.b_apps};
+    private static final String[] GO = {"todo", "notes", "tickets", "devlog", "wiki", "apps"};
+    private static final int[] TILE = {R.id.b_todo, R.id.b_notes, R.id.b_tickets, R.id.b_devlog, R.id.b_wiki, R.id.b_apps};
     private static final String[] DOW = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
     private static final String[] MON = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 

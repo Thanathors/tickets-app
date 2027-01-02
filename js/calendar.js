@@ -1,20 +1,18 @@
-// The calendar overlay on Home: every dated ticket and to-do, with a quick add for the selected day.
+// The calendar overlay on Home: every dated to-do, with a quick add for the selected day.
 // Loaded by index.html as a plain script: all the files share one global scope and run in the order listed there.
 
 // ============ calendar ============
-const cal = { open: false, y: 0, m: 0, sel: "", type: localStorage.getItem("cal.type") || "todo", text: "" };
+const cal = { open: false, y: 0, m: 0, sel: "", text: "" };
 
-// everything with a due date (not archived), earliest first. Epics and notes have none.
+// every to-do with a due date, earliest first. Tickets and notes have none.
 function dueItems() {
   const out = [];
-  tickets().forEach((t) => { if (t.due && !t.archived && t.type !== "epic")
-    out.push({ kind: "ticket", id: t.id, title: t.title, due: t.due, done: t.status === "resolved", src: `Ticket #${t.id}` }); });
-  td.data?.items.forEach((x) => { if (x.due) out.push({ kind: "todo", id: x.id, title: x.text, due: x.due, done: !!x.done, src: "To do" }); });
+  td.data?.items.forEach((x) => { if (x.due) out.push({ id: x.id, title: x.text, due: x.due, done: !!x.done, src: "To do" }); });
   return out.sort((a, b) => a.due.localeCompare(b.due));
 }
-// a row for one item: tickets open their modal (data-open), to-dos open in To Do (data-uptodo)
+// a row for one item: it opens in To Do
 const dueRow = (it, label) => `<div class="up-row ${it.done ? "done" : dueState(it.due)}" tabindex="0" role="button"
-  ${it.kind === "ticket" ? `data-open="${it.id}"` : `data-uptodo="${esc(it.id)}"`}>
+  data-uptodo="${esc(it.id)}">
   <span class="d">${esc(label)}</span><span class="t">${esc(it.title)}</span><span class="src">${esc(it.src)}</span></div>`;
 
 function openCalendar() {
@@ -43,8 +41,7 @@ function renderCalendar() {
     <div class="cal-day"><h4>${DOW[dt.getDay()]}, ${MONTHS[dt.getMonth()].slice(0, 3)} ${dt.getDate()}${cal.sel === t ? " · Today" : ""}</h4>
       ${day.map((it) => dueRow(it, dueTime(it.due) || "All day")).join("") || `<div class="empty">Nothing on this day.</div>`}
       <form class="cap cal-add" id="calAdd">
-        <div class="seg" id="calType"><button type="button" data-cty="todo" class="${cal.type === "todo" ? "on" : ""}">To do</button><button type="button" data-cty="ticket" class="${cal.type === "ticket" ? "on" : ""}">Ticket</button></div>
-        <input type="text" id="calText" value="${esc(cal.text)}" placeholder="Add for this day…" autocomplete="off" enterkeyhint="done">
+        <input type="text" id="calText" value="${esc(cal.text)}" placeholder="Add a to-do for this day…" autocomplete="off" enterkeyhint="done">
         <button class="primary">Add</button></form></div>
   </div></div>`;
   if (focus) { const i = $("#calText"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
@@ -58,18 +55,15 @@ document.addEventListener("click", (e) => {
   if (nav) { cal.m += +nav.dataset.calnav; if (cal.m < 0) { cal.m = 11; cal.y--; } if (cal.m > 11) { cal.m = 0; cal.y++; } renderCalendar(); return; }
   if (t.closest("[data-caltoday]")) { const d = new Date(); Object.assign(cal, { y: d.getFullYear(), m: d.getMonth(), sel: todayStr() }); renderCalendar(); return; }
   const cd = t.closest("[data-cd]");
-  if (cd) { cal.sel = cd.dataset.cd; const d = dateOf(cal.sel); cal.y = d.getFullYear(); cal.m = d.getMonth(); renderCalendar(); return; }
-  const ty = t.closest("[data-cty]");
-  if (ty) { cal.type = ty.dataset.cty; localStorage.setItem("cal.type", cal.type); renderCalendar(); }
+  if (cd) { cal.sel = cd.dataset.cd; const d = dateOf(cal.sel); cal.y = d.getFullYear(); cal.m = d.getMonth(); renderCalendar(); }
 });
 document.addEventListener("input", (e) => { if (e.target.id === "calText") cal.text = e.target.value; });
 document.addEventListener("submit", (e) => {
   if (e.target.id !== "calAdd") return;
   e.preventDefault();
   const text = cal.text.trim(); if (!text) { $("#calText").focus(); return; }
-  if (cal.type === "ticket" ? !tk.data : !td.data) { showToast("Still loading — try again in a moment"); return; }
+  if (!td.data) { showToast("Still loading — try again in a moment"); return; }
   cal.text = "";
-  if (cal.type === "ticket") createTicket({ type: "task", title: text, due: cal.sel });
-  else tdAdd(text, null, cal.sel);
+  tdAdd(text, null, cal.sel);
   renderCalendar(); $("#calText")?.focus();
 });

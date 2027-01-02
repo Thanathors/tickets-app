@@ -40,7 +40,7 @@ function openSettings() {
   $("#scrim").onclick = (e) => { if (e.target.id === "scrim") close(); };
   $("#sForget").onclick = () => {
     if (!confirm("Remove the token, the data key and everything cached from this device?")) return;
-    Object.keys(localStorage).filter((k) => /^(tickets|todo|notes|devlog|apps)\./.test(k))
+    Object.keys(localStorage).filter((k) => /^(tickets|todo|notes|devlog|wiki|apps)\./.test(k))
       .forEach((k) => localStorage.removeItem(k));
     location.reload();
   };

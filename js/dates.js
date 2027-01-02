@@ -1,4 +1,4 @@
-// Due dates: helpers and the date picker popup (used by tickets, To Do, the Home capture bar and the calendar).
+// Due dates: helpers and the date picker popup (used by To Do, the Home capture bar and the calendar; tickets have no dates).
 // Loaded by index.html as a plain script: all the files share one global scope and run in the order listed there.
 
 // ============ due dates ============
@@ -31,7 +31,7 @@ function dueState(v) {
 }
 const CAL_SVG = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>`;
-// the button that opens the picker; `what` says whose date it is: "ticket:12", "todo:abc", "cap"
+// the button that opens the picker; `what` says whose date it is: "todo:abc", "cap"
 const dueBtn = (what, v) => `<button type="button" class="due ${v ? dueState(v) : "none"}" data-duepick="${esc(what)}"
   title="${v ? "Change the date" : "Set a date"}">${CAL_SVG}<span>${v ? esc(dueLabel(v)) : "Date"}</span></button>`;
 const dueChip = (v) => `<span class="duechip ${dueState(v)}" title="Due ${esc(v.replace("T", " "))}">${CAL_SVG}${esc(dueLabel(v))}</span>`;
@@ -103,10 +103,7 @@ addEventListener("resize", closeDatePicker);
 // open the picker for one thing and save what is picked
 function duePickFor(what, anchor) {
   const [kind, id] = what.split(":");
-  if (kind === "ticket") {
-    const t = byId(+id); if (!t) return;
-    openDatePicker(anchor, t.due || null, (v) => { update(t.id, { due: v }, v ? `due ${dueLabel(v)}` : "due cleared"); if (state.openId != null) renderModal(); });
-  } else if (kind === "todo") {
+  if (kind === "todo") {
     const x = td.data?.items.find((i) => i.id === id); if (!x) return;
     openDatePicker(anchor, x.due || null, (v) => { tdOp({ kind: "set", id, patch: { due: v } }, v ? `due ${dueLabel(v)}` : `clear date of ${x.text}`); });
   } else if (kind === "cap") {

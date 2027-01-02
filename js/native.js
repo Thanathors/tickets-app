@@ -17,8 +17,9 @@ function goBack() {
   if ($("#modalRoot").innerHTML) return state.openId != null ? closeModal() : ($("#modalRoot").innerHTML = "");
   if (cal.open) return closeCalendar();
   if (state.selecting) return stopSelect();
+  if (state.view === "wiki" && wkBack()) return;
   const app = state.view === "apps" && apps.list?.find((a) => a.id === apps.open);
-  if (app && !app.home) return openApp(null);
+  if (app) return openApp(null);
   if (state.view !== "home") return goSection("home");
   Capacitor.Plugins.App.minimizeApp();
 }
@@ -26,7 +27,7 @@ function goBack() {
 // widget buttons open app.davids://open?go=<section>
 function openLink(url) {
   const go = url && new URL(url).searchParams.get("go");
-  if (["home", "todo", "notes", "whiteboard", "tickets", "devlog", "apps"].includes(go)) goSection(go);
+  if (["home", "todo", "notes", "whiteboard", "tickets", "devlog", "wiki", "apps"].includes(go)) goSection(go);
 }
 
 // Newer app files are downloaded in the background and used at the next launch.

@@ -3,6 +3,7 @@
 
 // ============ wiring ============
 function setView(view) {
+  if (state.view === "wiki") wkDone();
   if (view !== state.view) { state.selecting = false; state.sel.clear(); }
   state.view = view;
   if (!SECTIONS.includes(view)) { state.ticketView = view; localStorage.setItem("tickets.ticketView", view); }
@@ -49,7 +50,7 @@ document.addEventListener("keydown", (e) => {
   // Ctrl/Cmd+Z undoes the last change in this section: tickets or To Do (text boxes keep their own undo)
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z"
       && !e.target.matches?.("textarea, input:not([type=checkbox], [type=radio])") && !state.drag) {
-    const [stack, run] = state.view === "todo" ? [tdUndoStack, tdUndo] : state.view === "notes" ? [ntUndoStack, ntUndo] : !SECTIONS.includes(state.view) ? [undoStack, undo] : [[]];
+    const [stack, run] = state.view === "todo" ? [tdUndoStack, tdUndo] : state.view === "notes" ? [ntUndoStack, ntUndo] : state.view === "wiki" ? [wkUndoStack, wkUndo] : !SECTIONS.includes(state.view) ? [undoStack, undo] : [[]];
     if (stack.length) { e.preventDefault(); run(); return; }
   }
   if (e.target.closest?.("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -57,17 +58,17 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 addEventListener("online", () => { syncedFiles.forEach((f) => f.flush()); refresh(); });
-addEventListener("beforeunload", (e) => { commitText(); tdCommitEdit(); ntCommit(); if ($("#nNew")?.classList.contains("open")) ntSaveNew(); if (syncedFiles.some((f) => f.pending.length)) e.preventDefault(); });
+addEventListener("beforeunload", (e) => { commitText(); tdCommitEdit(); ntCommit(); wkCommit(); if ($("#nNew")?.classList.contains("open")) ntSaveNew(); if (syncedFiles.some((f) => f.pending.length)) e.preventDefault(); });
 setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
 // the phone's column tabs stick just under the header
 new ResizeObserver(() => setVar("--hdr-h", $("header").offsetHeight + "px")).observe($("header"));
 
 render();
 refresh();
-// ?go=todo|notes|whiteboard|tickets|devlog|apps|home opens that section (used by the phone widget's buttons)
+// ?go=todo|notes|whiteboard|tickets|devlog|wiki|apps|home opens that section (used by the phone widget's buttons)
 {
   const go = new URLSearchParams(location.search).get("go");
-  if (go) { history.replaceState(null, "", location.pathname); if (["home", "todo", "notes", "whiteboard", "tickets", "devlog", "apps"].includes(go)) goSection(go); }
+  if (go) { history.replaceState(null, "", location.pathname); if (["home", "todo", "notes", "whiteboard", "tickets", "devlog", "wiki", "apps"].includes(go)) goSection(go); }
 }
 // (not inside the Android app: its files are on the phone already, and it updates them itself)
 if ("serviceWorker" in navigator && !window.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register("sw.js").catch(() => {});

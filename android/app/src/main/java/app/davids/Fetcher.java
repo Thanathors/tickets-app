@@ -13,7 +13,7 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
-/** Reads todo.json and tickets.json from the private data repo and keeps every item that has a due date. */
+/** Reads todo.json from the private data repo and keeps every to-do that has a due date (tickets have none). */
 final class Fetcher {
     private static String get(Context c, String file) throws Exception {
         String url = "https://api.github.com/repos/" + Store.owner(c) + "/" + Store.repo(c) + "/contents/" + file
@@ -50,13 +50,6 @@ final class Fetcher {
         if (!Store.configured(c)) return "Not connected yet";
         try {
             JSONArray out = new JSONArray();
-            JSONArray tickets = new JSONObject(get(c, "tickets.json")).getJSONArray("tickets");
-            for (int i = 0; i < tickets.length(); i++) {
-                JSONObject t = tickets.getJSONObject(i);
-                if (!t.has("due") || t.isNull("due") || t.optBoolean("archived") || "epic".equals(t.optString("type"))) continue;
-                out.put(new JSONObject().put("title", t.optString("title")).put("due", t.getString("due"))
-                        .put("done", "resolved".equals(t.optString("status"))).put("src", "Ticket"));
-            }
             JSONArray todos = new JSONObject(get(c, "todo.json")).getJSONArray("items");
             for (int i = 0; i < todos.length(); i++) {
                 JSONObject t = todos.getJSONObject(i);

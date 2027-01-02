@@ -6,6 +6,7 @@ const svg = (body) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="non
   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 const ICONS = {
   home: svg(`<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>`),
+  wiki: svg(`<path d="M12 6c-2-1.5-5-2-9-1.5v14c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5v-14c-4-.5-7 0-9 1.5z"/><path d="M12 6v14"/>`),
   todo: svg(`<rect x="3" y="4" width="5" height="5" rx="1"/><path d="M4.5 6.5l1 1 2-2"/><path d="M11 6.5h10"/>
     <rect x="3" y="14" width="5" height="5" rx="1"/><path d="M11 16.5h10"/>`),
   tickets: svg(`<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="6" rx="1"/>`),
@@ -15,7 +16,7 @@ const ICONS = {
   apps: svg(`<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
     <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>`),
 };
-const SECTION_NAME = { home: "David's", todo: "To Do", tickets: "Tickets", notes: "Notes", whiteboard: "Whiteboard", devlog: "Devlog", apps: "Apps" };
+const SECTION_NAME = { home: "David's", todo: "To Do", tickets: "Tickets", notes: "Notes", whiteboard: "Whiteboard", devlog: "Devlog", wiki: "Wiki", apps: "Apps" };
 
 // capture bar state: kind of thing, its date, and the half-typed text (kept across re-renders)
 const home = { capType: localStorage.getItem("home.capType") || "todo", cap: { due: null }, text: "" };
@@ -37,7 +38,7 @@ function renderHome(main) {
   if (!td.data && !td.busy) td.refresh();
   if (!nt.data && !nt.busy) nt.refresh();
   const focus = document.activeElement?.id === "capText";
-  const tiles = ["todo", "notes", "whiteboard", "tickets", "devlog", "apps"];
+  const tiles = ["todo", "notes", "tickets", "devlog", "wiki", "apps"];
   const t = todayStr(), end = addDays(t, 14);
   const soon = dueItems().filter((it) => !it.done && dueDate(it.due) <= end);
   const row = (it) => dueRow(it, dueLabel(it.due));
@@ -47,7 +48,7 @@ function renderHome(main) {
       <div class="seg" id="capType">${[["todo", "To do"], ["ticket", "Ticket"], ["note", "Note"]].map(([k, l]) =>
         `<button type="button" data-capty="${k}" class="${home.capType === k ? "on" : ""}">${l}</button>`).join("")}</div>
       <input type="text" id="capText" value="${esc(home.text)}" placeholder="${CAP_NAMES[home.capType]}" autocomplete="off" enterkeyhint="done">
-      ${home.capType === "note" ? "" : dueBtn("cap", home.cap.due)}
+      ${home.capType === "todo" ? dueBtn("cap", home.cap.due) : ""}
       <button class="primary">Add</button>
     </form>
     <section class="up-panel" id="upPanel" title="Open the calendar">
@@ -81,10 +82,10 @@ document.addEventListener("submit", (e) => {
   const text = home.text.trim(); if (!text) { $("#capText").focus(); return; }
   const kind = home.capType;
   if (kind === "ticket" ? !tk.data : kind === "todo" ? !td.data : !nt.data) { showToast("Still loading — try again in a moment"); return; }
-  const due = home.cap.due;
-  home.text = ""; home.cap.due = null;
+  const due = kind === "todo" ? home.cap.due : null;
+  home.text = ""; if (kind === "todo") home.cap.due = null;
   if (kind === "todo") tdAdd(text, null, due);
-  else if (kind === "ticket") createTicket({ type: "task", title: text, due });
+  else if (kind === "ticket") createTicket({ type: "task", title: text });
   else ntOp({ kind: "add", note: { id: uid(), title: "", text, color: "", pinned: false, archived: false, created: now(), updated: now() } }, `add ${ntName("", text)}`);
   $("#capText")?.focus();
 });
@@ -93,10 +94,11 @@ document.addEventListener("submit", (e) => {
 function goSection(s) {
   closeCalendar();
   if (s === "apps") { apps.open = null; appsRefresh(); }
-  if (s === "whiteboard") { apps.open = "whiteboard"; localStorage.setItem("apps.open", "whiteboard"); appsRefresh(); setView("apps"); return; } // an app, but it lives on Home
+  if (s === "whiteboard") { apps.open = "whiteboard"; localStorage.setItem("apps.open", "whiteboard"); appsRefresh(); setView("apps"); return; } // an app with its own link (old phone widgets use it)
   if (s === "todo") td.refresh();
   if (s === "devlog") dlRefresh();
   if (s === "notes") nt.refresh();
+  if (s === "wiki") wk.refresh();
   setView(s === "tickets" ? state.ticketView : s);
 }
 document.addEventListener("click", (e) => { const g = e.target.closest("[data-go]"); if (g) goSection(g.dataset.go); });

@@ -6,10 +6,10 @@
 // the normal queue (so it syncs, and works offline): update ↔ update with the old values, archive ↔ restore,
 // create ↔ delete, and a deleted ticket is created again (with a new id) with its old fields and epic.
 // Only the fields the change touched are put back, so edits made since on another device stay.
-const UNDO_FIELDS = ["type", "title", "description", "status", "epic", "priority", "due"];
+const UNDO_FIELDS = ["type", "title", "description", "status", "epic", "priority", "pages"];
 const undoStack = [];
 const snapshot = () => new Map(tickets().map((t) => [t.id, { ...t }]));
-const norm = (f, v) => f === "archived" ? !!v : f === "description" ? v || "" : v ?? null;
+const norm = (f, v) => f === "archived" ? !!v : f === "description" ? v || "" : f === "pages" ? String(v || "") : v ?? null;
 const differs = (a, b, f) => norm(f, a[f]) !== norm(f, b[f]);
 
 function recordUndo(label, before) {
@@ -57,7 +57,7 @@ function undo() {
   kept.sort((a, b) => differs(b.before, b.after, "type") - differs(a.before, a.after, "type"));
   for (const c of kept) {
     const patch = {};
-    for (const f of UNDO_FIELDS) if (differs(c.before, c.after, f)) patch[f] = f === "epic" ? live(c.before.epic) : c.before[f];
+    for (const f of UNDO_FIELDS) if (differs(c.before, c.after, f)) patch[f] = f === "epic" ? live(c.before.epic) : f === "pages" ? c.before.pages ?? [] : c.before[f];
     if (Object.keys(patch).length) push({ kind: "update", id: c.id, patch });
   }
   // an open ticket shows the restored values, not what was in its boxes

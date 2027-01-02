@@ -37,9 +37,9 @@ function renderModal() {
         ${t.type === "epic" ? "" : `<select id="epicSel"><option value="">No epic</option>${epics().map((e) =>
           `<option value="${e.id}" ${t.epic === e.id ? "selected" : ""}>${esc(e.title)}</option>`).join("")}</select>`}
         ${t.type === "epic" ? "" : `<select id="prioSel" title="Priority (1 = highest)">${prioOptions(t.priority ?? null)}</select>`}
-        ${t.type === "epic" ? "" : dueBtn("ticket:" + t.id, t.due)}
       </div>
       <textarea placeholder="Description, notes, links…">${esc(keep?.desc ?? t.description ?? "")}</textarea>
+      ${wkModalHtml(t)}
       ${t.type === "epic" ? `<div class="children list"><label class="f">${kids.length} ticket${kids.length === 1 ? "" : "s"} in this epic</label>
         ${kids.map((k) => `<div class="row" data-open="${k.id}">${mark(k.type)}<div class="t">${esc(k.title)}</div><span class="pill" data-s="${k.status}">${STATUS_LABEL[k.status]}</span></div>`).join("")}</div>` : ""}
       <footer><span class="muted">Created ${t.created.slice(0, 10)} · Updated ${t.updated.slice(0, 10)}</span><div class="spacer"></div>
@@ -68,6 +68,7 @@ function renderModal() {
     const p = e.target.value ? +e.target.value : null;
     commitText(); update(t.id, { priority: p }, p ? `priority → P${p}` : "priority cleared");
   });
+  wkModalWire(t);
   $("#archiveBtn")?.addEventListener("click", () => { commitText(); op({ kind: "archive", ids: [t.id], value: true }, `Archive #${t.id}`); closeModal(); });
   $("#restoreBtn")?.addEventListener("click", () => op({ kind: "archive", ids: [t.id], value: false }, `Restore #${t.id}`));
   $("#deleteBtn")?.addEventListener("click", () => {

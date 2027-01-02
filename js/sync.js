@@ -28,6 +28,13 @@ function apply(data, op, map) {
       Object.assign(t, patch, { updated: op.at });
       break;
     }
+    case "link": {
+      const t = find(op.id); if (!t) break;
+      const rest = (t.pages || []).filter((p) => p !== op.page);
+      t.pages = op.value ? [...rest, op.page] : rest;
+      t.updated = op.at;
+      break;
+    }
     case "archive": {
       for (const x of op.ids) {
         const t = find(x); if (!t) continue;
@@ -90,6 +97,8 @@ function refresh() {
   if (state.view === "devlog") dlRefresh();
   if (state.view === "todo" || state.view === "home") td.refresh();
   if (state.view === "notes") nt.refresh();
+  if (state.view === "wiki") wk.refresh();
+  if (state.view === "apps") appsRefresh();
   return tk.refresh();
 }
 

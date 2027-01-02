@@ -1,7 +1,7 @@
 {
   "name": "davids",
   "private": true,
-  "nativeVersion": 3,
+  "nativeVersion": 4,
   "scripts": {
     "web": "node scripts/build-web.mjs",
     "sync": "node scripts/build-web.mjs && cap sync android"
