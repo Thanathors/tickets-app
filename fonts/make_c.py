@@ -1,4 +1,4 @@
-# Pixelify Sans 700 with more readable c, C, e, Z, 0, 2 and 5, cut down to just those letters (and their accented
+# Pixelify Sans 700 with more readable c, C, e, G, Z, 0, 2 and 5, cut down to just those letters (and their accented
 # forms) -> pixel-open-c.woff2.
 # Run from this folder with the variable font next to it (github.com/google/fonts, ofl/pixelifysans/PixelifySans[wght].ttf):
 #   pip install fonttools brotli
@@ -21,6 +21,9 @@ SHAPES = {
           (276,115),(542,115),(542,-11)],
     "5": [(149,-11),(149,74),(61,74),(61,190),(188,190),(188,115),(414,115),(414,281),(61,281),(61,638),(542,638),
           (542,511),(188,511),(188,398),(453,398),(453,313),(542,313),(542,74),(453,74),(453,-11)],
+    # a short top tip, then a clear gap above the crossbar, which joins the right side (the font's own looks like a 6)
+    "G": [(149,-11),(149,74),(61,74),(61,552),(149,552),(149,638),(453,638),(453,552),(542,552),(542,440),(414,440),
+          (414,501),(188,501),(188,125),(414,125),(414,230),(276,230),(276,345),(542,345),(542,74),(453,74),(453,-11)],
     # open at the bottom right
     "e": [(149,-11),(149,74),(61,74),(61,381),(149,381),(149,467),(453,467),(453,381),(542,381),(542,190),(188,190),
           (188,95),(414,95),(414,115),(542,115),(542,74),(453,74),(453,-11)],
